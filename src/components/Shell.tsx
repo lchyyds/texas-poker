@@ -31,6 +31,7 @@ export function Shell({
   hideMobileBottom?: boolean
 }) {
   const user = useAppStore((s) => s.user)
+  const syncStatus = useAppStore((s) => s.syncStatus)
   const logout = useAppStore((s) => s.logout)
   const space = useAppStore((s) => s.space)
   const playerPage = useAppStore((s) => s.playerPage)
@@ -50,7 +51,7 @@ export function Shell({
         className={`fixed top-0 left-0 right-0 z-40 transition-colors ${
           transparentHeader
             ? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent'
-            : 'bg-[#0b0c0b]/90 backdrop-blur-md border-b hairline'
+            : 'bg-[#0b0c0b]/92 backdrop-blur-md border-b hairline'
         }`}
         style={{ paddingTop: 'var(--sat)' }}
       >
@@ -61,8 +62,13 @@ export function Shell({
             className="flex items-center gap-2 shrink-0 cursor-pointer"
           >
             <span className="text-[var(--gold-bright)] text-lg leading-none select-none">♠</span>
-            <span className="text-[13px] sm:text-[15px] font-medium tracking-[0.06em] text-[#f4f1ea]">
-              {space === 'player' ? '黑桃练习室' : '管理间'}
+            <span className="text-[13px] sm:text-[15px] font-medium tracking-[0.05em] text-[#f4f1ea]">
+              {space === 'player' ? (
+                <>
+                  <span className="sm:hidden">黑桃</span>
+                  <span className="hidden sm:inline">黑桃练习室</span>
+                </>
+              ) : '管理间'}
             </span>
           </button>
 
@@ -89,8 +95,14 @@ export function Shell({
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs">
-            <span className="hidden sm:inline text-stone-400 max-w-[90px] truncate">{user?.displayName}</span>
-            <button type="button" onClick={() => { unlockAudio(); toggleSound() }} className="text-stone-300/85 hover:text-white cursor-pointer px-1">
+            <span
+              className="hidden sm:inline-flex items-center gap-1.5 text-stone-400 max-w-[110px] truncate"
+              title={syncStatus === 'syncing' ? '正在同步云端数据' : '数据已与云端同步'}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncStatus === 'syncing' ? 'bg-amber-300 animate-pulse' : 'bg-emerald-400/90'}`} />
+              <span className="truncate">{user?.displayName}</span>
+            </span>
+            <button type="button" onClick={() => { unlockAudio(); toggleSound() }} className="text-stone-300 hover:text-white cursor-pointer px-1.5 py-1">
               {sound ? '声开' : '静音'}
             </button>
             {isAdmin && (
@@ -99,13 +111,13 @@ export function Shell({
                 <button
                   type="button"
                   onClick={() => (space === 'player' ? goAdmin('overview') : goPlayer('lobby'))}
-                  className="text-[var(--gold-bright)] hover:text-white cursor-pointer px-2 py-1 rounded-full bg-white/[0.06]"
+                  className="text-[var(--gold-bright)] hover:text-white cursor-pointer px-2.5 py-1 rounded-full bg-white/[0.08]"
                 >
                   {space === 'player' ? '管理间' : '玩家间'}
                 </button>
               </>
             )}
-            <button type="button" onClick={logout} className="text-stone-500 hover:text-stone-200 cursor-pointer px-1">
+            <button type="button" onClick={logout} className="text-stone-400 hover:text-stone-100 cursor-pointer px-1.5 py-1">
               退出
             </button>
           </div>
@@ -116,29 +128,34 @@ export function Shell({
         {children}
       </main>
 
+      {/* 手机端底部导航：玩家间 6 格均分，管理间 7 格横向顺滑滚动不挤压 */}
       {!hideMobileBottom && (
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t hairline bg-[#0b0c0b]/95 backdrop-blur-md" style={{ paddingBottom: 'var(--sab)' }}>
-          <div className={`grid h-14 ${space === 'player' ? 'grid-cols-6' : 'grid-cols-7'}`}>
-            {space === 'player'
-              ? PLAYER_NAV.map((item) => {
-                  const active = playerPage === item.id
-                  return (
-                    <button key={item.id} type="button" onClick={() => goPlayer(item.id)} className={`relative flex flex-col items-center justify-center text-[11px] transition ${active ? 'text-[#f0cf8c] font-medium' : 'text-stone-400'}`}>
-                      {active && <span className="absolute top-0 w-6 h-[1.5px] bg-[var(--gold)]" />}
-                      {item.label}
-                    </button>
-                  )
-                })
-              : ADMIN_NAV.map((item) => {
-                  const active = adminPage === item.id
-                  return (
-                    <button key={item.id} type="button" onClick={() => goAdmin(item.id)} className={`relative flex flex-col items-center justify-center text-[10px] transition ${active ? 'text-[#f0cf8c] font-medium' : 'text-stone-400'}`}>
-                      {active && <span className="absolute top-0 w-5 h-[1.5px] bg-[var(--gold)]" />}
-                      {item.label}
-                    </button>
-                  )
-                })}
-          </div>
+          {space === 'player' ? (
+            <div className="grid grid-cols-6 h-14">
+              {PLAYER_NAV.map((item) => {
+                const active = playerPage === item.id
+                return (
+                  <button key={item.id} type="button" onClick={() => goPlayer(item.id)} className={`relative flex flex-col items-center justify-center text-xs transition ${active ? 'text-[#f0cf8c] font-medium' : 'text-stone-400'}`}>
+                    {active && <span className="absolute top-0 w-6 h-[1.5px] bg-[var(--gold)]" />}
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="flex overflow-x-auto no-scrollbar h-14 px-1">
+              {ADMIN_NAV.map((item) => {
+                const active = adminPage === item.id
+                return (
+                  <button key={item.id} type="button" onClick={() => goAdmin(item.id)} className={`relative flex-1 min-w-[60px] flex flex-col items-center justify-center text-xs shrink-0 transition ${active ? 'text-[#f0cf8c] font-medium' : 'text-stone-400'}`}>
+                    {active && <span className="absolute top-0 w-7 h-[1.5px] bg-[var(--gold)]" />}
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </nav>
       )}
     </div>

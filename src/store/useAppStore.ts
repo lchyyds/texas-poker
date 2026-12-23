@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import type { Difficulty, Style, StyleParams } from '../bots/bot'
 import { api, getToken, setToken, type UserInfo } from '../api/client'
+import { pullCloudToLocal } from '../db/cloudSync'
 
 export type Space = 'player' | 'admin'
 export type PlayerPage = 'lobby' | 'play' | 'friends' | 'train' | 'tools' | 'guide'
 export type AdminPage = 'overview' | 'users' | 'rooms' | 'hands' | 'bots' | 'database' | 'settings'
-export type TrainSub = 'menu' | 'preflop' | 'odds' | 'outs' | 'rank'
+export type TrainSub = 'menu' | 'preflop' | 'threebet' | 'odds' | 'outs' | 'rank'
 export type ToolSub = 'equity' | 'matrix'
 
 export interface Settings {
@@ -54,6 +55,7 @@ function loadJson<T>(k: string, fallback: T): T {
 interface AppStore {
   user: UserInfo | null
   authChecked: boolean
+  syncStatus: 'idle' | 'syncing' | 'ok'
   space: Space
   playerPage: PlayerPage
   adminPage: AdminPage
@@ -63,6 +65,7 @@ interface AppStore {
   botOverrides: BotOverrides
   checkAuth: () => Promise<void>
   setAuth: (token: string, user: UserInfo) => void
+  syncNow: () => Promise<void>
   logout: () => Promise<void>
   setSpace: (sp: Space) => void
   setPlayerPage: (p: PlayerPage) => void
@@ -76,9 +79,15 @@ interface AppStore {
   resetBotOverride: (style?: Style) => void
 }
 
-export const useAppStore = create<AppStore>((set) => ({
+function pushPrefs(settings: Settings, botOverrides: BotOverrides) {
+  if (!getToken()) return
+  api('/sync/prefs', { method: 'PUT', body: { settings, botOverrides } }).catch(() => {})
+}
+
+export const useAppStore = create<AppStore>((set, get) => ({
   user: null,
   authChecked: false,
+  syncStatus: 'idle',
   space: 'player',
   playerPage: 'lobby',
   adminPage: 'overview',
@@ -86,6 +95,28 @@ export const useAppStore = create<AppStore>((set) => ({
   toolSub: 'equity',
   settings: loadJson<Settings>(KEY, DEFAULT_SETTINGS),
   botOverrides: loadJson<BotOverrides>(BOT_KEY, {}),
+  syncNow: async () => {
+    if (!getToken()) return
+    set({ syncStatus: 'syncing' })
+    try {
+      await pullCloudToLocal({
+        onPrefs: (cloudSettings, cloudBots) => {
+          set((s) => {
+            const nextSettings = cloudSettings ? { ...DEFAULT_SETTINGS, ...s.settings, ...cloudSettings } : s.settings
+            const nextBots = cloudBots ?? s.botOverrides
+            try {
+              localStorage.setItem(KEY, JSON.stringify(nextSettings))
+              localStorage.setItem(BOT_KEY, JSON.stringify(nextBots))
+            } catch {}
+            return { settings: nextSettings, botOverrides: nextBots }
+          })
+        },
+      })
+      set({ syncStatus: 'ok' })
+    } catch {
+      set({ syncStatus: 'idle' })
+    }
+  },
   checkAuth: async () => {
     const token = getToken()
     if (!token) {
@@ -95,6 +126,7 @@ export const useAppStore = create<AppStore>((set) => ({
     try {
       const res = await api<{ user: UserInfo }>('/auth/me')
       set({ user: res.user, authChecked: true })
+      await get().syncNow()
     } catch {
       setToken('')
       set({ user: null, authChecked: true })
@@ -103,11 +135,12 @@ export const useAppStore = create<AppStore>((set) => ({
   setAuth: (token, user) => {
     setToken(token)
     set({ user, authChecked: true, space: 'player', playerPage: 'lobby' })
+    void get().syncNow()
   },
   logout: async () => {
     try { await api('/auth/logout', { method: 'POST' }) } catch {}
     setToken('')
-    set({ user: null, space: 'player', playerPage: 'lobby' })
+    set({ user: null, syncStatus: 'idle', space: 'player', playerPage: 'lobby' })
   },
   setSpace: (space) => set((s) => (space === 'admin' && s.user?.role !== 'admin' ? s : { space })),
   setPlayerPage: (playerPage) => set({ space: 'player', playerPage }),
@@ -118,16 +151,19 @@ export const useAppStore = create<AppStore>((set) => ({
     set((s) => {
       const next = { ...s.settings, ...patch }
       try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {}
+      pushPrefs(next, s.botOverrides)
       return { settings: next }
     }),
   toggleSound: () =>
     set((s) => {
       const next = { ...s.settings, sound: !s.settings.sound }
       try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {}
+      pushPrefs(next, s.botOverrides)
       return { settings: next }
     }),
   resetSettings: () => {
     try { localStorage.setItem(KEY, JSON.stringify(DEFAULT_SETTINGS)) } catch {}
+    pushPrefs(DEFAULT_SETTINGS, get().botOverrides)
     set({ settings: DEFAULT_SETTINGS })
   },
   updateBotOverride: (style, patch) =>
@@ -137,6 +173,7 @@ export const useAppStore = create<AppStore>((set) => ({
         [style]: { ...(s.botOverrides[style] ?? {}), ...patch },
       }
       try { localStorage.setItem(BOT_KEY, JSON.stringify(next)) } catch {}
+      pushPrefs(s.settings, next)
       return { botOverrides: next }
     }),
   resetBotOverride: (style) =>
@@ -148,6 +185,7 @@ export const useAppStore = create<AppStore>((set) => ({
         delete next[style]
       }
       try { localStorage.setItem(BOT_KEY, JSON.stringify(next)) } catch {}
+      pushPrefs(s.settings, next)
       return { botOverrides: next }
     }),
 }))

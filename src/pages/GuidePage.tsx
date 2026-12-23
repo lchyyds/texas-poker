@@ -20,32 +20,38 @@ const STRATEGY_TIPS = [
   {
     title: '一、位置越靠后，越可以多打牌',
     cards: 'As 8s',
-    body: '德州扑克最大的优势不是手牌，而是位置。在枪口位（UTG）后面还有很多对手，只玩约前 15% 的好牌（如大对子、AK/AQ/AJ、同花连张）；到了庄位（BTN）翻后你永远最后行动，可以放宽到约 45%。',
+    board: 'Ac 7d 2s',
+    body: '德州扑克最大的优势不是手牌，而是位置。在枪口位（UTG）后面还有很多对手，只玩约前 15% 的好牌；到了庄位（BTN）翻后你永远最后行动，可以放宽到约 45%。',
   },
   {
     title: '二、翻前尽量“加注开池”，少“平跟溜入”',
     cards: 'Kd Qd',
-    body: '决定要玩这手牌时，直接加注到 2.5~3 个大盲（BB）通常比只跟 1 个大盲更好：能提前赶走垃圾牌减少多人混战，也能掌握进攻主动权。',
+    board: 'Ks 9h 4c',
+    body: '决定要玩这手牌时，直接加注到 2.5~3 个大盲（BB）通常比只跟 1 个大盲更好：能提前赶走垃圾牌减少多人混战，也能掌握进攻主动权，在 K 9 4 牌面自然持续下注拿价值。',
   },
   {
     title: '三、学会用底池赔率做数学决策',
     cards: 'Ah Qh',
-    body: '对手下注前底池 100，他下注 50（现在底池 150），你要跟注 50，跟注后总底池 200。你需要的最低胜率 = 50 ÷ 200 = 25%。只要实际胜率高于 25%，长期跟注就是赚钱的（+EV）。',
+    board: 'Kh 8h 2c',
+    body: '同花听牌在翻牌圈还有约 34.97% 的概率到河牌成花。若对手下注半池（你只需 25% 胜率即可盈亏平衡），因为 35% > 25%，长期跟注就是赚钱的（+EV）。',
   },
   {
     title: '四、听牌用“2/4 法则”心算成牌概率',
     cards: 'Jh Th',
-    body: '翻牌圈（还有两张牌要发）：outs × 4 ≈ 到河牌成牌概率（例如 9 张同花听牌约 36%，精确值 34.97%）。转牌圈（只剩一张）：outs × 2 ≈ 河牌成牌概率（约 18%，精确值 19.15%）。',
+    board: '9c 8s 2d',
+    body: 'J T 在 9 8 2 牌面是两头顺听牌（4 张 Q + 4 张 7 = 8 outs）。翻牌圈 8 × 4 ≈ 32%（精确值 31.45%）；转牌圈 8 × 2 ≈ 16%（精确值 17.02%）。',
   },
   {
-    title: '五、常见强牌示例与翻牌警惕',
+    title: '五、口袋小对子暗三条打法',
     cards: '7s 7d',
-    body: '口袋小对子在翻牌击中暗三条的精确概率只有 11.76%（约 8.5 次中 1 次）。如果没中三条又面临大额下注，不要舍不得弃牌；反之，击中暗三条往往很隐蔽，能赢大底池。',
+    board: 'Kc 7h 2d',
+    body: '口袋对在翻牌击中暗三条的精确概率只有 11.76%（约 8.5 次中 1 次）。没中三条又遇大注果断弃牌；一旦像 K 7 2 这样隐蔽击中暗三条，就能在对手顶对 K 身上赢大底池。',
   },
   {
     title: '六、新手最常见的三个失误',
     cards: 'Kc 4d',
-    body: '① 拿到带 K/Q 的杂色小踢脚（如 K4o、Q3o）舍不得弃，撞上别人更大的 K/Q 被持续榨干；② 赔率明显不够还强行追听牌；③ 没中牌时盲目一直诈唬，忘了低级别对手喜欢跟注。',
+    board: 'Kh 9d 3s',
+    body: '① K4o 在 K 9 3 击中顶对但踢脚太小，撞上 AK/KQ/KJ 会持续输光；② 赔率明显不够还强行追听牌；③ 没中牌时盲目一直诈唬，忘了低级别对手喜欢跟注。',
   },
 ]
 
@@ -144,7 +150,29 @@ export function GuidePage() {
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-base font-medium text-stone-100">牌桌位置一览</h2>
+            <h2 className="text-base font-medium text-stone-100">6 人桌位置示意图</h2>
+            <div className="relative h-56 max-w-md mx-auto rounded-full bg-gradient-to-b from-[#173f30] to-[#0f2920] ring-2 ring-[#2f2318] shadow-inner">
+              {[
+                { pos: 'BTN', cn: '庄·最佳', x: 50, y: 84, tone: 'bg-amber-400 text-[#14100a]' },
+                { pos: 'SB', cn: '小盲', x: 14, y: 66, tone: 'bg-black/70 text-stone-200' },
+                { pos: 'BB', cn: '大盲', x: 14, y: 30, tone: 'bg-black/70 text-stone-200' },
+                { pos: 'UTG', cn: '枪口·最紧', x: 50, y: 15, tone: 'bg-rose-950/90 text-rose-200' },
+                { pos: 'HJ', cn: '劫位', x: 86, y: 30, tone: 'bg-black/70 text-stone-200' },
+                { pos: 'CO', cn: '关煞', x: 86, y: 66, tone: 'bg-emerald-950/90 text-emerald-200' },
+              ].map((s) => (
+                <div
+                  key={s.pos}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 rounded-full text-center ring-1 ring-white/15 ${s.tone}`}
+                  style={{ left: `${s.x}%`, top: `${s.y}%` }}
+                >
+                  <div className="text-xs font-semibold leading-none">{s.pos}</div>
+                  <div className="text-[9px] opacity-80 mt-0.5 whitespace-nowrap">{s.cn}</div>
+                </div>
+              ))}
+              <div className="absolute inset-0 flex items-center justify-center text-[11px] text-[#e8dfca]/55 tracking-widest pointer-events-none">
+                顺时针轮转 →
+              </div>
+            </div>
             <div className="divide-y hairline border-y hairline text-xs sm:text-sm">
               {POS_EXPLAIN.map((p) => (
                 <div key={p.pos} className="py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6">
@@ -160,13 +188,21 @@ export function GuidePage() {
       {tab === 'strategy' && (
         <div className="divide-y hairline border-b hairline">
           {STRATEGY_TIPS.map((tip) => (
-            <div key={tip.title} className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-              <div className="space-y-2 max-w-2xl">
+            <div key={tip.title} className="py-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div className="space-y-2 max-w-xl">
                 <h3 className="text-base sm:text-lg font-medium text-[#f7f3ea]">{tip.title}</h3>
                 <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">{tip.body}</p>
               </div>
-              <div className="flex gap-1.5 shrink-0">
-                {cardsFromStr(tip.cards).map((c) => <CardView key={c} card={c} size="sm" />)}
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="flex flex-col items-center gap-1">
+                  <span className="text-[10px] text-stone-500">手牌</span>
+                  <div className="flex gap-1">{cardsFromStr(tip.cards).map((c) => <CardView key={c} card={c} size="xs" />)}</div>
+                </div>
+                <span className="text-stone-600 text-xs mt-4">+</span>
+                <div className="flex flex-col items-center gap-1">
+                  <span className="text-[10px] text-stone-500">翻牌示例</span>
+                  <div className="flex gap-1">{cardsFromStr(tip.board).map((c) => <CardView key={c} card={c} size="xs" />)}</div>
+                </div>
               </div>
             </div>
           ))}

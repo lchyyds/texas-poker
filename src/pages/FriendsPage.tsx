@@ -45,6 +45,23 @@ interface RoomSnapshot {
   } | null
 }
 
+const OVAL_POS: Record<number, [number, number][]> = {
+  2: [[50, 86], [50, 11]],
+  3: [[50, 86], [15, 26], [85, 26]],
+  4: [[50, 86], [11, 48], [50, 11], [89, 48]],
+  5: [[50, 86], [12, 62], [22, 16], [78, 16], [88, 62]],
+  6: [[50, 86], [12, 64], [14, 24], [50, 10], [86, 24], [88, 64]],
+  9: [[50, 88], [22, 80], [9, 56], [12, 24], [33, 10], [67, 10], [88, 24], [91, 56], [78, 80]],
+}
+const TONES = [
+  'from-slate-600 to-slate-800',
+  'from-amber-700 to-stone-900',
+  'from-emerald-800 to-stone-900',
+  'from-indigo-800 to-slate-900',
+  'from-rose-900 to-stone-900',
+  'from-cyan-800 to-slate-900',
+]
+
 const STREET_CN: Record<string, string> = { preflop: '翻前', flop: '翻牌', turn: '转牌', river: '河牌', showdown: '摊牌' }
 const ACTION_CN: Record<string, string> = { fold: '弃牌', check: '过牌', call: '跟注', bet: '下注', raise: '加注' }
 const QUICK_CHAT = ['打得好！', 'All in 来了', '等我一下', '再来一把', '哇这手牌']
@@ -62,14 +79,25 @@ export function FriendsPage() {
   const [buyinBB, setBuyinBB] = useState(100)
   const [roomPass, setRoomPass] = useState('')
   const [err, setErr] = useState('')
+  const [copied, setCopied] = useState(false)
 
   const [snap, setSnap] = useState<RoomSnapshot | null>(null)
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [chatText, setChatText] = useState('')
   const [raiseVal, setRaiseVal] = useState(0)
-  const [chatOpen, setChatOpen] = useState(true)
+  const [chatOpen, setChatOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024)
+  const [unread, setUnread] = useState(0)
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640)
   const wsRef = useRef<WebSocket | null>(null)
   const chatEndRef = useRef<HTMLDivElement | null>(null)
+  const chatOpenRef = useRef(chatOpen)
+  chatOpenRef.current = chatOpen
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 640)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const loadRooms = useCallback(async () => {
     try {
@@ -83,7 +111,10 @@ export function FriendsPage() {
   }, [activeCode, loadRooms])
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    if (chatOpen) {
+      setUnread(0)
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
   }, [messages.length, chatOpen])
 
   useEffect(() => {
@@ -101,6 +132,7 @@ export function FriendsPage() {
         setMessages(m.messages || [])
       } else if (m.type === 'chat') {
         setMessages((prev) => [...prev.slice(-100), m.message])
+        if (!chatOpenRef.current) setUnread((u) => u + 1)
         playSfx('click', sound)
       } else if (m.type === 'error') {
         setErr(m.error)
@@ -123,7 +155,7 @@ export function FriendsPage() {
         body: { name: roomName || undefined, maxSeats, bb, buyinBB, password: roomPass || undefined, isPublic: true },
       })
       setActiveCode(res.code)
-      setRoomName(''); setRoomPass('')
+      setRoomName(''); setRoomPass(''); setUnread(0)
     } catch (e) {
       setErr(e instanceof Error ? e.message : '创建失败')
     }
@@ -143,9 +175,7 @@ export function FriendsPage() {
         return
       }
     }
-    setMessages([])
-    setSnap(null)
-    setActiveCode(c)
+    setMessages([]); setSnap(null); setUnread(0); setActiveCode(c)
   }
 
   const sendChat = (e?: React.FormEvent, preset?: string) => {
@@ -163,7 +193,7 @@ export function FriendsPage() {
           <div>
             <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Friends Multiplayer</p>
             <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">好友对战与聊天室</h1>
-            <p className="mt-1 text-xs text-stone-400">创建房间后把 6 位房号发给朋友即可同桌对战，支持实时文字聊天与结算亮出全部底牌。</p>
+            <p className="mt-1 text-xs text-stone-400">创建房间把 6 位房号发给朋友即可同桌对战，支持实时聊天与结算全亮牌。</p>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); enterRoom(joinCode) }} className="flex items-center gap-2">
             <input
@@ -180,12 +210,11 @@ export function FriendsPage() {
         {err && <p className="text-xs text-rose-300">{err}</p>}
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
-          {/* 创建房间 */}
           <form onSubmit={createRoom} className="lg:col-span-2 space-y-5">
             <h2 className="text-sm font-medium text-stone-200">新建好友房间</h2>
             <div className="space-y-4">
               <div>
-                <label className="text-[11px] text-stone-400">房间名称（可选）</label>
+                <label className="text-[11px] text-stone-400">房间名称（选填）</label>
                 <input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder={`${user?.displayName || '我'} 的牌桌`} className="w-full bg-transparent border-b border-white/20 py-2 text-sm outline-none focus:border-[var(--gold)]" />
               </div>
               <div className="grid grid-cols-3 gap-4">
@@ -209,7 +238,7 @@ export function FriendsPage() {
                 </div>
               </div>
               <div>
-                <label className="text-[11px] text-stone-400">房间密码（留空为公开）</label>
+                <label className="text-[11px] text-stone-400">房间密码（留空公开）</label>
                 <input type="password" value={roomPass} onChange={(e) => setRoomPass(e.target.value)} placeholder="可选" className="w-full bg-transparent border-b border-white/20 py-2 text-sm outline-none focus:border-[var(--gold)]" />
               </div>
               <button type="submit" className="btn-gold w-full py-3 rounded-full text-sm font-semibold tracking-wider cursor-pointer">
@@ -218,14 +247,13 @@ export function FriendsPage() {
             </div>
           </form>
 
-          {/* 在线房间列表 */}
           <div className="lg:col-span-3 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-medium text-stone-200">公开房间列表</h2>
               <button type="button" onClick={loadRooms} className="text-xs text-stone-400 hover:text-[var(--gold-bright)] cursor-pointer">刷新</button>
             </div>
             {rooms.length === 0 ? (
-              <div className="py-10 text-xs text-stone-500 border-y hairline">暂时没有公开房间，先创建一个喊朋友进来吧。</div>
+              <div className="py-10 text-xs text-stone-500 border-y hairline">暂时没有公开房间，创建一个喊朋友进来吧。</div>
             ) : (
               <div className="divide-y hairline border-y hairline">
                 {rooms.map((rm) => (
@@ -237,7 +265,7 @@ export function FriendsPage() {
                         {rm.locked && <span className="text-[10px] text-stone-400">私密</span>}
                       </div>
                       <div className="text-[11px] text-stone-500 mt-0.5 tabular-nums">
-                        {rm.seated}/{rm.maxSeats} 人入座 · {rm.online} 人在线 · 盲注 {rm.sb}/{rm.bb} · {rm.playing ? '对局中' : '等待开局'}
+                        {rm.seated}/{rm.maxSeats} 座 · {rm.online} 在线 · {rm.sb}/{rm.bb} · {rm.playing ? '对局中' : '等待'}
                       </div>
                     </div>
                     <button type="button" onClick={() => enterRoom(rm.code, rm.locked)} className="px-4 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-xs text-stone-100 cursor-pointer shrink-0">
@@ -253,147 +281,189 @@ export function FriendsPage() {
     )
   }
 
-  /* ──────────── 联机牌桌 + 实时聊天 ──────────── */
   const isOwner = Boolean(snap && user && (snap.room.ownerId === user.id || user.role === 'admin'))
   const hand = snap?.hand ?? null
   const legal = hand?.legal ?? null
+  const nMax = snap?.room.maxSeats ?? 6
+  const coords = OVAL_POS[nMax] ?? OVAL_POS[6]
+  const mySeatIdx = snap?.seats.findIndex((s) => s?.userId === user?.id) ?? -1
+  const rot = mySeatIdx >= 0 ? mySeatIdx : 0
+  const compact9 = nMax >= 9 && isMobile
+
+  const potPreset = (frac: number) => {
+    if (!legal || !hand) return
+    const curBet = hand.players.reduce((m, p) => Math.max(m, p.bet), 0)
+    const raw = curBet + Math.round((hand.pot + legal.toCall) * frac)
+    setRaiseVal(Math.max(legal.minTo, Math.min(legal.maxTo, raw)))
+  }
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-5 pt-3 pb-10 space-y-3">
-      {/* 顶栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => { setActiveCode(''); setSnap(null) }} className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer">← 离开房间</button>
+    <div className="max-w-6xl mx-auto px-2 sm:px-5 pt-2.5 pb-10 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400 px-1">
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={() => { setActiveCode(''); setSnap(null) }} className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer">← 退出</button>
           <span className="w-px h-3 bg-white/15" />
-          <span className="text-stone-100 font-medium">{snap?.room.name ?? activeCode}</span>
+          <span className="text-stone-100 font-medium truncate max-w-[110px] sm:max-w-none">{snap?.room.name ?? activeCode}</span>
           <button
             type="button"
-            onClick={() => { navigator.clipboard?.writeText(activeCode).catch(() => {}) }}
+            onClick={() => {
+              navigator.clipboard?.writeText(activeCode).catch(() => {})
+              setCopied(true); setTimeout(() => setCopied(false), 1500)
+            }}
             className="font-mono text-[var(--gold-bright)] cursor-pointer"
-            title="点击复制房号"
           >
-            房号 {activeCode}
+            {copied ? '已复制' : `房号 ${activeCode}`}
           </button>
-          <span>{snap?.room.onlineCount ?? 1} 人在线</span>
         </div>
         <div className="flex items-center gap-3">
           {isOwner && (
             <>
-              <button type="button" onClick={() => send({ type: 'addBot' })} className="text-stone-300 hover:text-white cursor-pointer">+补机器人</button>
+              <button type="button" onClick={() => send({ type: 'addBot' })} className="text-stone-300 hover:text-white cursor-pointer">+机器人</button>
               <button type="button" onClick={() => send({ type: 'toggleReveal' })} className={`cursor-pointer ${snap?.room.revealAll ? 'text-emerald-300' : 'text-stone-500'}`}>
-                结束全亮牌：{snap?.room.revealAll ? '开' : '关'}
+                全亮{snap?.room.revealAll ? '开' : '关'}
               </button>
             </>
           )}
-          <button type="button" onClick={() => setChatOpen((v) => !v)} className="text-[var(--gold-bright)] cursor-pointer">
-            {chatOpen ? '收起聊天' : '打开聊天'}
+          <button type="button" onClick={() => setChatOpen((v) => !v)} className="relative text-[var(--gold-bright)] cursor-pointer pr-1">
+            {chatOpen ? '收起聊天' : '聊天'}
+            {!chatOpen && unread > 0 && (
+              <span className="ml-1 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </button>
         </div>
       </div>
 
-      {err && <p className="text-xs text-rose-300">{err}</p>}
+      {err && <p className="text-xs text-rose-300 px-1">{err}</p>}
 
       <div className={`grid gap-4 items-start ${chatOpen ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1'}`}>
-        {/* 牌桌主区 */}
-        <div className={`${chatOpen ? 'lg:col-span-2' : ''} space-y-3`}>
-          <div className="poker-table-shell-mobile sm:poker-table-shell min-h-[380px]">
-            <div className="poker-table-felt p-4 sm:p-6 flex flex-col justify-between gap-4 min-h-[360px]" style={{ backgroundImage: `url(${tableFelt})` }}>
-              {/* 公共牌与底池 */}
-              <div className="text-center space-y-2">
-                <div className="text-xs text-[#e8dfca]/80 flex items-center justify-center gap-2">
-                  <span>{hand ? `${STREET_CN[hand.street]} · 第 ${hand.handNo} 手` : '等待房主开始'}</span>
+        <div className={`${chatOpen ? 'lg:col-span-2' : ''} space-y-2.5`}>
+          <div className={`w-full mx-auto ${isMobile ? 'poker-table-shell-mobile h-[445px]' : 'poker-table-shell h-[450px]'}`}>
+            <div className="poker-table-felt overflow-visible" style={{ backgroundImage: `url(${tableFelt})` }}>
+              <div className={isMobile ? 'poker-table-betline-mobile' : 'poker-table-betline'} />
+
+              <div className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2 z-10 w-[82%]">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-[#e8dfca]/80">{hand ? `${STREET_CN[hand.street]} · #${hand.handNo}` : '等待开始'}</span>
                   {hand && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/50 text-[#f7e4bc] font-semibold tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/50 text-[#f7e4bc] font-semibold tabular-nums">
                       <span className="chip-dot" /> {hand.pot}
                     </span>
                   )}
                 </div>
-                {hand && (
-                  <div className="flex justify-center gap-1.5 min-h-[54px]">
+                {hand ? (
+                  <div className="flex justify-center gap-1 sm:gap-1.5 min-h-[54px]">
                     {[0, 1, 2, 3, 4].map((i) =>
-                      hand.board[i] !== undefined ? <CardView key={i} card={hand.board[i]} size="sm" /> : <div key={i} className="w-9 h-[50px] rounded-[5px] border border-[#e8c987]/20 bg-black/15" />
+                      hand.board[i] !== undefined ? (
+                        <div key={`${hand.handNo}-${i}`} className="card-deal-in">
+                          <CardView card={hand.board[i]} size={isMobile ? 'sm' : 'md'} />
+                        </div>
+                      ) : (
+                        <div key={i} className={`${isMobile ? 'w-9 h-[50px]' : 'w-12 h-[66px]'} rounded-[6px] border border-[#e8c987]/20 bg-black/15`} />
+                      )
                     )}
                   </div>
+                ) : (
+                  <button type="button" onClick={() => send({ type: 'start' })} className="btn-gold px-7 py-2.5 rounded-full text-sm font-semibold cursor-pointer mt-1">
+                    开始发牌（≥2人）
+                  </button>
                 )}
-              </div>
-
-              {/* 所有座位（清楚展示所有人状态与结算亮牌） */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {snap?.seats.map((seatInfo, i) => {
-                  const p = hand?.players.find((x) => x.seat === i)
-                  const isTurn = hand && !hand.finished && hand.toActSeat === i
-                  const isMe = seatInfo?.userId === user?.id
-                  if (!seatInfo) {
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => send({ type: 'sit', seat: i })}
-                        className="h-20 rounded-xl border border-dashed border-white/20 text-xs text-white/60 hover:text-white hover:border-[var(--gold)] transition cursor-pointer"
-                      >
-                        空位 {i + 1} · 点击入座
-                      </button>
-                    )
-                  }
-                  return (
-                    <div
-                      key={i}
-                      className={`p-2 rounded-xl bg-black/55 backdrop-blur-xs text-xs space-y-1 transition ${
-                        isTurn ? 'ring-2 ring-[var(--gold-bright)] seat-active-ring' : isMe ? 'ring-1 ring-[var(--gold)]/60' : 'ring-1 ring-white/10'
-                      } ${p?.folded ? 'opacity-55' : ''}`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-medium text-stone-100 truncate">
-                          {hand?.buttonSeat === i && <span className="text-[var(--gold-bright)] mr-1">[D]</span>}
-                          {seatInfo.name}
-                        </span>
-                        {p?.pos && <span className="text-[10px] text-[var(--gold)]">{p.pos}</span>}
-                      </div>
-                      <div className="flex items-center justify-between tabular-nums text-[11px] text-stone-300">
-                        <span>{p?.allIn ? '全下' : seatInfo.stack}</span>
-                        {p && p.bet > 0 && !hand?.finished && <span className="text-[#f7e4bc]">注 {p.bet}</span>}
-                        {hand?.finished && p && p.net !== 0 && (
-                          <span className={p.net > 0 ? 'text-emerald-300 font-semibold' : 'text-rose-300'}>
-                            {p.net > 0 ? '+' : ''}{p.net}
-                          </span>
-                        )}
-                      </div>
-                      {p && (
-                        <div className="flex items-center gap-1 pt-0.5">
-                          {p.hole.map((c, idx) => (
-                            <CardView key={idx} card={c < 0 ? 0 : c} hidden={c < 0} size="xs" dim={p.folded} />
-                          ))}
-                          {hand?.finished && p.handName && <span className="text-[10px] text-emerald-300 ml-1">{p.handName}</span>}
-                          {p.folded && !hand?.finished && <span className="text-[10px] text-stone-400 ml-1">已弃</span>}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-
-              {/* 控制与操作 */}
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                {(!hand || hand.finished) && (
-                  <button
-                    type="button"
-                    onClick={() => send({ type: hand ? 'nextHand' : 'start' })}
-                    className="btn-gold px-7 py-2.5 rounded-full text-sm font-semibold cursor-pointer"
-                  >
-                    {hand ? '开始下一手' : '开始发牌（≥2人）'}
+                {hand?.finished && (
+                  <button type="button" onClick={() => send({ type: 'nextHand' })} className="btn-gold px-6 py-1.5 rounded-full text-xs font-semibold cursor-pointer mt-1">
+                    开始下一手
                   </button>
                 )}
               </div>
+
+              {snap?.seats.map((seatInfo, seatIdx) => {
+                const posIdx = (seatIdx - rot + nMax) % nMax
+                const [x, y] = coords[posIdx] ?? [50, 50]
+                if (!seatInfo) {
+                  return (
+                    <button
+                      key={seatIdx}
+                      type="button"
+                      onClick={() => send({ type: 'sit', seat: seatIdx })}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border border-dashed border-white/25 bg-black/25 hover:border-[var(--gold)] text-[10px] text-white/60 hover:text-white flex items-center justify-center transition cursor-pointer z-20"
+                      style={{ left: `${x}%`, top: `${y}%` }}
+                    >
+                      入座
+                    </button>
+                  )
+                }
+                const p = hand?.players.find((x) => x.seat === seatIdx)
+                const isTurn = Boolean(hand && !hand.finished && hand.toActSeat === seatIdx)
+                const isMe = seatInfo.userId === user?.id
+                const isWinner = Boolean(hand?.finished && p && p.won > 0)
+                const showHeroFan = isMe && p
+
+                return (
+                  <div key={seatIdx} className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20" style={{ left: `${x}%`, top: `${y}%` }}>
+                    {showHeroFan ? (
+                      <div className="flex -space-x-2 mb-1">
+                        {p.hole.map((c, idx) => (
+                          <div key={`${hand?.handNo}-h-${idx}`} className={`card-deal-in ${idx === 0 ? '-rotate-3' : 'rotate-3'}`}>
+                            <CardView card={c < 0 ? 0 : c} hidden={c < 0} size={isMobile ? 'sm' : 'md'} dim={p.folded} highlight={isWinner} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="relative flex items-center">
+                        <div className={`${compact9 ? 'w-8 h-8 text-[10px]' : 'w-10 h-10 sm:w-12 sm:h-12 text-xs'} rounded-full bg-gradient-to-br ${TONES[seatIdx % TONES.length]} flex items-center justify-center font-medium text-[#f5dfb0] ring-2 ${isTurn ? 'ring-[var(--gold-bright)] seat-active-ring' : isWinner ? 'ring-emerald-400 winner-glow' : 'ring-white/25'} ${p?.folded ? 'opacity-45 grayscale' : ''}`}>
+                          {seatInfo.name.slice(0, 1)}
+                        </div>
+                        {p && (!compact9 || p.hole.some((c) => c >= 0)) && (
+                          <div className="flex -space-x-3.5 -ml-3 z-10">
+                            {p.hole.map((c, idx) => (
+                              <CardView key={idx} card={c < 0 ? 0 : c} hidden={c < 0} size="xs" dim={p.folded} highlight={isWinner && c >= 0} />
+                            ))}
+                          </div>
+                        )}
+                        {hand?.buttonSeat === seatIdx && (
+                          <span className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-gradient-to-b from-[#f5dfb0] to-[#c49948] text-[#14100a] text-[9px] font-black flex items-center justify-center z-20">D</span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className={`mt-1 px-2 py-0.5 rounded-full backdrop-blur-sm text-center ring-1 ${isTurn ? 'bg-[#17130d]/95 seat-active-ring ring-[var(--gold-bright)]' : isWinner ? 'bg-[#10261b]/95 ring-emerald-400 winner-glow' : 'bg-[#0a0b0a]/88 ring-white/10'}`}>
+                      <div className="flex items-center justify-center gap-1 text-[10px] leading-tight whitespace-nowrap">
+                        {showHeroFan && hand?.buttonSeat === seatIdx && <span className="text-[var(--gold-bright)] font-black">D</span>}
+                        <span className="text-stone-100 font-medium max-w-[54px] truncate">{seatInfo.name}</span>
+                        {p?.pos && <span className="text-[var(--gold)]/85">{p.pos}</span>}
+                      </div>
+                      <div className="text-[10px] font-semibold tabular-nums text-stone-300 leading-tight whitespace-nowrap">
+                        {p?.allIn ? '全下' : seatInfo.stack}
+                        {p && p.bet > 0 && !hand?.finished && <span className="text-[#f7e4bc] ml-1">· 注{p.bet}</span>}
+                        {hand?.finished && p && p.net !== 0 && (
+                          <span className={`ml-1 ${p.net > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{p.net > 0 ? '+' : ''}{p.net}</span>
+                        )}
+                      </div>
+                    </div>
+                    {hand?.finished && p?.handName && (
+                      <div className="mt-0.5 px-1.5 rounded-full bg-black/75 text-[9px] text-emerald-300 whitespace-nowrap">{p.handName}</div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
 
-          {/* 轮到我行动时的操作条 */}
           {legal && (
             <div className="space-y-2.5 px-1">
               {(legal.canBet || legal.canRaise) && (
-                <div className="flex items-center gap-3">
-                  <input type="range" className="poker-slider flex-1" min={legal.minTo} max={legal.maxTo} value={raiseVal} onChange={(e) => setRaiseVal(Number(e.target.value))} />
-                  <span className="w-14 text-right text-sm font-semibold tabular-nums text-[#f5dfb0]">{raiseVal}</span>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="flex items-center gap-3 text-xs">
+                    {[{ label: '1/3', f: 0.33 }, { label: '1/2', f: 0.5 }, { label: '2/3', f: 0.67 }, { label: '满池', f: 1 }].map((p) => (
+                      <button key={p.label} type="button" onClick={() => potPreset(p.f)} className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer font-medium">{p.label}</button>
+                    ))}
+                    <span className="w-px h-3 bg-white/15" />
+                    <button type="button" onClick={() => setRaiseVal(legal.maxTo)} className="text-rose-300 hover:text-rose-200 cursor-pointer font-medium">全下</button>
+                  </div>
+                  <div className="flex items-center gap-3 flex-1">
+                    <input type="range" className="poker-slider flex-1" min={legal.minTo} max={legal.maxTo} value={raiseVal} onChange={(e) => setRaiseVal(Number(e.target.value))} />
+                    <span className="w-14 text-right text-sm font-semibold tabular-nums text-[#f5dfb0]">{raiseVal}</span>
+                  </div>
                 </div>
               )}
               <div className="grid grid-cols-3 gap-2.5">
@@ -413,9 +483,8 @@ export function FriendsPage() {
           )}
         </div>
 
-        {/* 实时聊天框 */}
         {chatOpen && (
-          <div className="flex flex-col h-[420px] lg:h-[500px] border-t lg:border-t-0 lg:border-l hairline pt-3 lg:pt-0 lg:pl-4">
+          <div className="flex flex-col h-[360px] lg:h-[490px] border-t lg:border-t-0 lg:border-l hairline pt-3 lg:pt-0 lg:pl-4">
             <div className="text-xs font-medium text-stone-300 pb-2 border-b hairline flex items-center justify-between">
               <span>房间实时聊天</span>
               <span className="text-[10px] text-stone-500">{messages.length} 条</span>
@@ -426,12 +495,8 @@ export function FriendsPage() {
               ) : (
                 messages.map((m) => (
                   <div key={m.id} className="leading-relaxed">
-                    <span className={m.role === 'admin' ? 'text-[var(--gold-bright)] font-medium' : 'text-emerald-300/90 font-medium'}>
-                      {m.name}
-                    </span>
-                    <span className="text-stone-500 text-[10px] ml-1.5">
-                      {new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
+                    <span className={m.role === 'admin' ? 'text-[var(--gold-bright)] font-medium' : 'text-emerald-300/90 font-medium'}>{m.name}</span>
+                    <span className="text-stone-500 text-[10px] ml-1.5">{new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     <div className="text-stone-200 break-words">{m.text}</div>
                   </div>
                 ))
@@ -440,20 +505,12 @@ export function FriendsPage() {
             </div>
             <div className="flex flex-wrap gap-1.5 pb-2">
               {QUICK_CHAT.map((q) => (
-                <button key={q} type="button" onClick={() => sendChat(undefined, q)} className="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-stone-300 cursor-pointer">
-                  {q}
-                </button>
+                <button key={q} type="button" onClick={() => sendChat(undefined, q)} className="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-stone-300 cursor-pointer">{q}</button>
               ))}
             </div>
             <form onSubmit={sendChat} className="flex gap-2 pt-2 border-t hairline">
-              <input
-                value={chatText}
-                onChange={(e) => setChatText(e.target.value)}
-                maxLength={200}
-                placeholder="输入消息，回车发送…"
-                className="flex-1 bg-transparent text-xs text-stone-100 placeholder:text-stone-500 outline-none"
-              />
-              <button type="submit" className="text-xs text-[var(--gold-bright)] font-medium cursor-pointer">发送</button>
+              <input value={chatText} onChange={(e) => setChatText(e.target.value)} maxLength={200} placeholder="输入消息，回车发送…" className="flex-1 bg-transparent text-xs text-stone-100 placeholder:text-stone-500 outline-none" />
+              <button type="submit" className="text-xs text-[var(--gold-bright)] font-medium cursor-pointer px-2">发送</button>
             </form>
           </div>
         )}

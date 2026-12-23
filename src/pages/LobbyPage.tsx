@@ -5,6 +5,7 @@ import { useAppStore } from '../store/useAppStore'
 
 export function LobbyPage() {
   const user = useAppStore((s) => s.user)
+  const syncStatus = useAppStore((s) => s.syncStatus)
   const setPlayerPage = useAppStore((s) => s.setPlayerPage)
   const setAdminPage = useAppStore((s) => s.setAdminPage)
   const setTrainSub = useAppStore((s) => s.setTrainSub)
@@ -29,7 +30,7 @@ export function LobbyPage() {
       setTodayDrills(td)
       setWrongCount(wc)
     })
-  }, [])
+  }, [syncStatus])
 
   return (
     <div className="relative min-h-dvh w-full overflow-hidden flex flex-col justify-between">

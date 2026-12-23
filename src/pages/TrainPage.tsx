@@ -4,8 +4,10 @@ import { RangeMatrix } from '../components/RangeMatrix'
 import { cardLabel, classIndexOf, classLabel, newDeck, shuffle, type Card } from '../engine/cards'
 import { describeHand, evaluate } from '../engine/eval'
 import { OPEN_SIZE_BB, POS6, POSITION_CN_MAP, RFI, RFI_TEXT } from './rangeLabels'
+import { vsOpenRange } from '../data/ranges'
 import { computeOuts, DRAW_TABLE } from '../data/draws'
 import { db, todayStr, type DrillType, type WrongItemRow } from '../db/db'
+import { clearWrongsSynced, deleteWrongSynced, putWrongSynced, saveDrillSynced } from '../db/cloudSync'
 import { useAppStore } from '../store/useAppStore'
 import { playSfx } from '../utils/audio'
 
@@ -25,7 +27,7 @@ interface Question {
   correctAnswer: string
   rightLabel: string
   explain: string[]
-  matrix?: { pos: string; highlight: number }
+  matrix?: { pos: string; highlight: number; secondary?: Set<number>; primary?: Set<number> }
   extraCards?: Card[] // 解析时展示的所有 outs
 }
 
@@ -167,8 +169,49 @@ function genRankQ(): Question {
   return genOddsQ()
 }
 
+function genThreeBetQ(): Question {
+  const spots: [string, string][] = [
+    ['BTN', 'UTG'], ['BTN', 'CO'], ['CO', 'UTG'], ['BB', 'BTN'], ['BB', 'UTG'], ['BB', 'SB'], ['SB', 'BTN'], ['HJ', 'UTG'],
+  ]
+  const [hero, opener] = spots[Math.floor(Math.random() * spots.length)]
+  const r = vsOpenRange(hero, opener)!
+  const deck = shuffle(newDeck())
+  const hole = [deck[0], deck[1]]
+  const cls = classIndexOf(hole[0], hole[1])
+  const lbl = classLabel(cls)
+  const is3b = r.threeBet.has(cls)
+  const isCall = r.call.has(cls)
+  const ans = is3b ? '3bet' : isCall ? 'call' : 'fold'
+  const labelMap = { fold: '弃牌', call: '跟注防守', '3bet': '3bet 再加注' }
+  return {
+    promptKey: `3b-${hero}-${opener}-${lbl}`,
+    drill: 'threebet',
+    title: `${opener} 开池加注 2.5 BB，你在 ${hero}（${POSITION_CN_MAP[hero]}）`,
+    subtitle: '6 人桌 · 100 BB · 面对加注决策训练（3bet / 跟注 / 弃牌）',
+    hint: `面对 ${opener} 开池时，你的继续范围要比自己开池更紧！极强牌（如 QQ+/AK）或部分带 A 阻断牌（如 A5s）做 3bet 再加注；中等有潜力的牌（同花连张/口袋对）跟注看翻牌。注意小盲位 SB 建议“要么 3bet 要么弃牌”。`,
+    hole,
+    options: [
+      { id: 'fold', label: '弃牌' },
+      { id: 'call', label: '跟注防守' },
+      { id: '3bet', label: '3bet 再加注' },
+    ],
+    correctAnswer: ans,
+    rightLabel: labelMap[ans],
+    explain: [
+      `你的手牌是 ${lbl}（${hole.map(cardLabel).join(' ')}）。`,
+      ans === '3bet'
+        ? `${lbl} 在 ${hero} 面对 ${opener} 的 3bet 范围之内（琥珀色格子）。`
+        : ans === 'call'
+          ? `${lbl} 在 ${hero} 面对 ${opener} 的跟注防守范围之内（绿色格子）。`
+          : `${lbl} 不在继续范围内，直接弃牌止损。`,
+    ],
+    matrix: { pos: `${hero} vs ${opener}`, highlight: cls, primary: r.threeBet, secondary: r.call },
+  }
+}
+
 const DRILL_META: { id: DrillType; title: string; desc: string }[] = [
-  { id: 'preflop', title: '翻前起手牌', desc: '随机给你位置和手牌，对照 6 人桌 100bb 开池表判对错，解析附 13×13 范围矩阵。' },
+  { id: 'preflop', title: '翻前起手牌（开池）', desc: '前面全部弃牌时，对照 6 人桌 100bb 开池表判对错，解析附 13×13 范围矩阵。' },
+  { id: 'threebet', title: '面对加注（3bet / 防守）', desc: '前位开池后你在后位，决定弃牌 / 跟注 / 3bet 再加注，覆盖实战最容易亏钱的节点。' },
   { id: 'odds', title: '底池赔率计算', desc: '给出底池与下注额，心算跟注盈亏平衡所需胜率，训练实战数学直觉。' },
   { id: 'outs', title: 'Outs 计数', desc: '给出手牌、对手明牌和公共牌，数出反超牌张数，系统精确穷举列出每一张。' },
   { id: 'rank', title: '牌型比大小', desc: '快速判断 7 选 5 最佳组合胜负与平局，热身巩固基础。' },
@@ -177,6 +220,7 @@ const DRILL_META: { id: DrillType; title: string; desc: string }[] = [
 function makeQuestion(drill: DrillType): Question {
   switch (drill) {
     case 'preflop': return genPreflopQ()
+    case 'threebet': return genThreeBetQ()
     case 'odds': return genOddsQ()
     case 'outs': return genOutsQ()
     case 'rank': return genRankQ()
@@ -254,7 +298,7 @@ export function TrainPage() {
       playSfx('wrong', sound)
     }
 
-    await db.drills.add({
+    await saveDrillSynced({
       ts: Date.now(),
       date: todayStr(),
       drill: q.drill,
@@ -270,7 +314,7 @@ export function TrainPage() {
     const wKey = `${q.drill}:${q.promptKey}`
     if (!correct) {
       const prev = await db.wrongs.get(wKey)
-      await db.wrongs.put({
+      await putWrongSynced({
         key: wKey,
         drill: q.drill,
         ts: Date.now(),
@@ -281,7 +325,7 @@ export function TrainPage() {
         missCount: (prev?.missCount ?? 0) + 1,
       })
     } else {
-      await db.wrongs.delete(wKey).catch(() => {})
+      await deleteWrongSynced(wKey)
     }
     loadWrongs()
   }
@@ -340,7 +384,7 @@ export function TrainPage() {
               {wrongs.length > 0 && (
                 <button
                   type="button"
-                  onClick={async () => { await db.wrongs.clear(); loadWrongs() }}
+                  onClick={async () => { await clearWrongsSynced(); loadWrongs() }}
                   className="text-xs text-rose-300/85 hover:text-rose-200 cursor-pointer"
                 >
                   清空错题本
@@ -509,10 +553,11 @@ export function TrainPage() {
               {q.matrix && (
                 <div className="space-y-2 pt-1">
                   <div className="text-[11px] text-stone-400">
-                    {q.matrix.pos} 位标准开池范围矩阵（白色高亮为你这手牌，琥珀色为建议加注）
+                    {q.matrix.pos} 参考范围矩阵（白框为你当前手牌，琥珀色为加注/3bet{q.matrix.secondary ? '，绿色为跟注防守' : ''}）
                   </div>
                   <RangeMatrix
-                    activeSet={RFI[q.matrix.pos]}
+                    activeSet={q.matrix.primary ?? RFI[q.matrix.pos]}
+                    secondarySet={q.matrix.secondary}
                     highlightIdx={q.matrix.highlight}
                     compact
                   />

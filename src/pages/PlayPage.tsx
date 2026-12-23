@@ -17,7 +17,8 @@ import { calc } from '../equity/client'
 import { explainDecision, type DecisionBreakdown } from '../explain/explain'
 import { exactNextCardDistribution, EXACT_REFERENCE_FACTS, getPreflopData } from '../data/exactStats'
 import { api } from '../api/client'
-import { db, todayStr } from '../db/db'
+import { todayStr } from '../db/db'
+import { saveHandSynced } from '../db/cloudSync'
 import { useAppStore } from '../store/useAppStore'
 import { CardView } from '../components/CardView'
 import { playSfx } from '../utils/audio'
@@ -187,7 +188,7 @@ export function PlayPage() {
     const heroCalls = hand.actions.filter((a) => a.seat === 0 && a.type === 'call' && a.toCall >= hand.bb * 4)
     const flagged = heroNet <= -hand.bb * 15 || heroCalls.length >= 2
 
-    db.hands.add({
+    void saveHandSynced({
       ts: Date.now(),
       date: todayStr(),
       playersCount: hand.players.length,
@@ -210,7 +211,7 @@ export function PlayPage() {
       tags: [],
       note: '',
       flagged,
-    }).catch(() => {})
+    })
     api('/solo/record', {
       method: 'POST',
       body: {
@@ -461,20 +462,20 @@ export function PlayPage() {
             <span className="w-px h-3 bg-white/15 shrink-0" />
             <span className="truncate">第 {handNo} 手 · {hand.sb}/{hand.bb} · {DIFFICULTY[difficulty].name}</span>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => updateSettings({ revealAllAtEnd: !settings.revealAllAtEnd })}
-              className={`hidden sm:inline cursor-pointer transition ${settings.revealAllAtEnd ? 'text-[var(--gold-bright)]' : 'text-stone-500'}`}
+              className={`cursor-pointer transition ${settings.revealAllAtEnd ? 'text-[var(--gold-bright)]' : 'text-stone-500'}`}
             >
-              结束全亮{settings.revealAllAtEnd ? '开' : '关'}
+              全亮{settings.revealAllAtEnd ? '开' : '关'}
             </button>
             <button
               type="button"
               onClick={() => updateSettings({ showAdvisor: !settings.showAdvisor })}
               className={`cursor-pointer transition ${settings.showAdvisor ? 'text-emerald-300' : 'text-stone-500'}`}
             >
-              数据辅助{settings.showAdvisor ? '开' : '关'}
+              辅助{settings.showAdvisor ? '开' : '关'}
             </button>
             <button
               type="button"
@@ -511,7 +512,13 @@ export function PlayPage() {
               <div className="flex items-center justify-center gap-1 sm:gap-2 min-h-[54px] sm:min-h-[70px]">
                 {[0, 1, 2, 3, 4].map((i) => {
                   const c = hand.board[i]
-                  if (c !== undefined) return <CardView key={i} card={c} size={isMobile ? 'sm' : 'md'} />
+                  if (c !== undefined) {
+                    return (
+                      <div key={`${handNo}-b-${i}`} className="card-deal-in">
+                        <CardView card={c} size={isMobile ? 'sm' : 'md'} />
+                      </div>
+                    )
+                  }
                   return (
                     <div
                       key={i}
@@ -541,7 +548,7 @@ export function PlayPage() {
               return (
                 <div
                   key={`bet-${seat}`}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 px-2 py-[2px] rounded-full bg-black/55 backdrop-blur-xs text-[10px] sm:text-[11px] font-semibold tabular-nums text-[#f7e4bc] z-15"
+                  className="chip-pop absolute flex items-center gap-1 px-2 py-[2px] rounded-full bg-black/55 backdrop-blur-xs text-[10px] sm:text-[11px] font-semibold tabular-nums text-[#f7e4bc] z-15"
                   style={{ left: `${bx}%`, top: `${by}%` }}
                 >
                   <span className="chip-dot scale-90" />
@@ -604,6 +611,7 @@ export function PlayPage() {
                 )
               }
 
+              const compact9 = nPl >= 9 && isMobile
               return (
                 <div
                   key={seat}
@@ -613,36 +621,38 @@ export function PlayPage() {
                   {/* 头像 + 旁侧暗牌 */}
                   <div className="relative flex items-center">
                     <div
-                      className={`relative w-11 h-11 sm:w-14 sm:h-14 rounded-full overflow-hidden ring-2 transition ${
+                      className={`relative ${compact9 ? 'w-8 h-8 text-[10px]' : 'w-11 h-11 sm:w-14 sm:h-14 text-sm'} rounded-full overflow-hidden ring-2 transition ${
                         active
                           ? 'ring-[var(--gold-bright)] seat-active-ring'
                           : isWinner
-                            ? 'ring-emerald-400'
+                            ? 'ring-emerald-400 winner-glow'
                             : 'ring-white/25'
                       } ${p.folded ? 'opacity-40 grayscale' : ''}`}
                     >
                       {prof?.avatar ? (
                         <img src={prof.avatar} alt={p.name} className="w-full h-full object-cover" />
                       ) : (
-                        <div className={`w-full h-full bg-gradient-to-br ${prof?.tone ?? 'from-stone-700 to-stone-900'} flex items-center justify-center text-sm font-medium text-[#f5dfb0]`}>
+                        <div className={`w-full h-full bg-gradient-to-br ${prof?.tone ?? 'from-stone-700 to-stone-900'} flex items-center justify-center font-medium text-[#f5dfb0]`}>
                           {prof?.monogram ?? p.name[0]}
                         </div>
                       )}
                     </div>
 
-              {/* 手牌：手机端紧凑重叠在头像右下角，桌面端优雅探出右侧 */}
-                    <div className="flex -space-x-3.5 sm:-space-x-3 -ml-4 sm:-ml-2.5 z-10">
-                      {p.hole.map((c, idx) => (
-                        <CardView
-                          key={idx}
-                          card={c}
-                          hidden={!showCards}
-                          size="xs"
-                          dim={p.folded}
-                          highlight={isWinner && showCards}
-                        />
-                      ))}
-                    </div>
+                    {/* 手牌：9人手机端更紧凑避免互相碰撞 */}
+                    {(!compact9 || showCards) && (
+                      <div className={`flex ${compact9 ? '-space-x-4 -ml-2' : '-space-x-3.5 sm:-space-x-3 -ml-4 sm:-ml-2.5'} z-10`}>
+                        {p.hole.map((c, idx) => (
+                          <CardView
+                            key={idx}
+                            card={c}
+                            hidden={!showCards}
+                            size="xs"
+                            dim={p.folded}
+                            highlight={isWinner && showCards}
+                          />
+                        ))}
+                      </div>
+                    )}
 
                     {hand.button === seat && (
                       <span className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-gradient-to-b from-[#f5dfb0] to-[#c49948] text-[#14100a] text-[9px] font-black flex items-center justify-center shadow z-20">
@@ -652,14 +662,14 @@ export function PlayPage() {
                   </div>
 
                   {/* 简洁铭牌 */}
-                  <div className="mt-1 px-2 py-0.5 rounded-full bg-[#0a0b0a]/88 backdrop-blur-sm text-center min-w-[66px] sm:min-w-[78px] ring-1 ring-white/10">
-                    <div className="flex items-center justify-center gap-1 text-[10px] leading-tight">
-                      <span className="text-stone-100 font-medium">{p.name}</span>
+                  <div className={`mt-1 ${compact9 ? 'px-1.5 min-w-[50px]' : 'px-2 min-w-[66px] sm:min-w-[78px]'} py-0.5 rounded-full bg-[#0a0b0a]/88 backdrop-blur-sm text-center ring-1 ring-white/10`}>
+                    <div className={`flex items-center justify-center gap-0.5 ${compact9 ? 'text-[9px]' : 'text-[10px]'} leading-tight`}>
+                      <span className="text-stone-100 font-medium">{compact9 ? p.name[0] : p.name}</span>
                       <span className="text-[var(--gold)]/85">{pos}</span>
                     </div>
-                    <div className="text-[10px] font-semibold tabular-nums text-stone-300 leading-tight whitespace-nowrap">
+                    <div className={`${compact9 ? 'text-[9px]' : 'text-[10px]'} font-semibold tabular-nums text-stone-300 leading-tight whitespace-nowrap`}>
                       {p.allIn ? '全下' : p.stack}
-                      {lastActionTag[seat] && !hand.finished && (
+                      {!compact9 && lastActionTag[seat] && !hand.finished && (
                         <span className="ml-1 text-[9px] font-normal text-stone-400">· {lastActionTag[seat]}</span>
                       )}
                     </div>
@@ -703,6 +713,11 @@ export function PlayPage() {
                 ) : (
                   <span className="text-stone-100 truncate">
                     {advisorLoading ? '正在精确计算…' : advisor?.headline ?? '—'}
+                    {advisor && !advisorLoading && (
+                      <span className="text-[10px] text-stone-500 ml-1.5">
+                        [{advisor.exact ? '精确数学值' : '多人近似参考'}]
+                      </span>
+                    )}
                     {heroDesc && <span className="text-stone-400 ml-2">当前：{heroDesc.name}</span>}
                   </span>
                 )}

@@ -29,7 +29,7 @@ export interface HandHistoryRow {
   flagged?: boolean // 是否存在可疑决策
 }
 
-export type DrillType = 'preflop' | 'odds' | 'outs' | 'rank'
+export type DrillType = 'preflop' | 'threebet' | 'odds' | 'outs' | 'rank'
 
 export interface DrillAttemptRow {
   id?: number

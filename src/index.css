@@ -177,3 +177,28 @@ input[type="range"].poker-slider::-moz-range-thumb {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* 牌桌轻盈动态反馈：发牌、筹码落桌、赢家微光 */
+@keyframes cardDealIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.card-deal-in {
+  animation: cardDealIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chipPop {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.75); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.chip-pop {
+  animation: chipPop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes winnerGlow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.9), 0 0 18px rgba(110, 231, 183, 0.35); }
+  50% { box-shadow: 0 0 0 3px rgba(232, 201, 135, 0.9), 0 0 28px rgba(110, 231, 183, 0.55); }
+}
+.winner-glow {
+  animation: winnerGlow 1.5s ease-in-out infinite;
+}

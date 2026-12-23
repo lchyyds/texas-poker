@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type UserInfo } from '../api/client'
 import { db, exportAllData, importAllData, type DrillAttemptRow, type HandHistoryRow } from '../db/db'
+import { clearAllCloudSynced, updateHandSynced } from '../db/cloudSync'
 import { useAppStore } from '../store/useAppStore'
 import { STYLES, type Style, type StyleParams } from '../bots/bot'
 import { cardLabel, classFromLabel, classIndexOf, classLabel } from '../engine/cards'
@@ -89,12 +90,12 @@ function AdminOverview() {
 
   const drillSummary = useMemo(
     () =>
-      (['preflop', 'odds', 'outs', 'rank'] as const).map((k) => {
+      (['preflop', 'threebet', 'odds', 'outs', 'rank'] as const).map((k) => {
         const arr = drills.filter((d) => d.drill === k)
         const ok = arr.filter((d) => d.correct).length
         return {
           key: k,
-          label: k === 'preflop' ? '翻前起手牌' : k === 'odds' ? '底池赔率' : k === 'outs' ? 'Outs 计数' : '牌型比大小',
+          label: k === 'preflop' ? '翻前开池' : k === 'threebet' ? '3bet 防守' : k === 'odds' ? '底池赔率' : k === 'outs' ? 'Outs 计数' : '牌型比大小',
           total: arr.length,
           acc: arr.length ? (ok / arr.length) * 100 : 0,
         }
@@ -258,7 +259,7 @@ function AdminHands() {
 
   const saveNote = async () => {
     if (!selected?.id) return
-    await db.hands.update(selected.id, { note: noteDraft })
+    await updateHandSynced(selected.id, { note: noteDraft })
     setSelected({ ...selected, note: noteDraft })
     load()
   }
@@ -267,7 +268,7 @@ function AdminHands() {
     if (!selected?.id) return
     const cur = selected.tags ?? []
     const next = cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]
-    await db.hands.update(selected.id, { tags: next })
+    await updateHandSynced(selected.id, { tags: next })
     setSelected({ ...selected, tags: next })
     load()
   }
@@ -633,10 +634,12 @@ function AdminSettings() {
     e.target.value = ''
   }
 
+  const syncNow = useAppStore((s) => s.syncNow)
+
   const clearAll = async () => {
-    if (!window.confirm('确定清空全部手牌、特训和错题记录吗？此操作不可撤销。')) return
-    await Promise.all([db.hands.clear(), db.drills.clear(), db.wrongs.clear()])
-    setMsg('已清空本地数据')
+    if (!window.confirm('确定清空当前账号在云端和本机的全部手牌、特训和错题记录吗？此操作不可撤销。')) return
+    await clearAllCloudSynced()
+    setMsg('已清空云端与本地练习记录')
   }
 
   return (
@@ -712,9 +715,11 @@ function AdminSettings() {
       </div>
 
       <div className="space-y-4">
-        <div className="text-sm text-stone-200">备份与恢复</div>
+        <div className="text-sm text-stone-200">云端同步与备份</div>
+        <p className="text-xs text-stone-500">你的牌局复盘、笔记、特训、错题、偏好设置与对手参数均已自动保存在服务器云端（换手机/电脑登录同一账号即可同步）；导出 JSON 仅含个人练习数据。</p>
         <div className="flex flex-wrap gap-3 text-xs">
-          <button type="button" onClick={handleExport} className="btn-gold px-5 py-2.5 rounded-full font-semibold cursor-pointer">导出 JSON 备份</button>
+          <button type="button" onClick={async () => { await syncNow(); setMsg('已从云端重新同步') }} className="btn-gold px-5 py-2.5 rounded-full font-semibold cursor-pointer">立即同步云端</button>
+          <button type="button" onClick={handleExport} className="px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-stone-200 cursor-pointer">导出 JSON 备份</button>
           <label className="px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-stone-200 cursor-pointer">
             导入备份
             <input type="file" accept="application/json" onChange={handleImport} className="hidden" />

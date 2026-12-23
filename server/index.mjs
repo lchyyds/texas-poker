@@ -79,6 +79,42 @@ db.exec(`
     summary TEXT NOT NULL DEFAULT ''
   );
   CREATE INDEX IF NOT EXISTS idx_match_hands_ts ON match_hands(ts DESC);
+  CREATE TABLE IF NOT EXISTS user_hands (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    hero_pos TEXT NOT NULL,
+    hero_net_bb REAL NOT NULL,
+    flagged INTEGER NOT NULL DEFAULT 0,
+    payload_json TEXT NOT NULL,
+    UNIQUE(user_id, ts)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_hands_user_ts ON user_hands(user_id, ts DESC);
+  CREATE TABLE IF NOT EXISTS user_drills (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    ts INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    drill TEXT NOT NULL,
+    correct INTEGER NOT NULL,
+    payload_json TEXT NOT NULL,
+    UNIQUE(user_id, ts, drill)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_drills_user_ts ON user_drills(user_id, ts DESC);
+  CREATE TABLE IF NOT EXISTS user_wrongs (
+    user_id INTEGER NOT NULL,
+    item_key TEXT NOT NULL,
+    ts INTEGER NOT NULL,
+    payload_json TEXT NOT NULL,
+    PRIMARY KEY (user_id, item_key)
+  );
+  CREATE TABLE IF NOT EXISTS user_prefs (
+    user_id INTEGER PRIMARY KEY,
+    settings_json TEXT,
+    bot_overrides_json TEXT,
+    updated_at INTEGER NOT NULL
+  );
 `)
 
 // ───────── 密码与会话安全工具 ─────────
@@ -422,6 +458,116 @@ const server = http.createServer(async (req, res) => {
       db.prepare(
         'INSERT INTO match_hands (source, room_code, user_id, ts, players_json, board_json, net_json, pot_total, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).run('solo', null, user.id, Date.now(), JSON.stringify(b.players || []), JSON.stringify(b.board || []), JSON.stringify({ hero: net }), Math.round(Number(b.pot || 0)), String(b.summary || '').slice(0, 200))
+      return sendJson(res, 200, { ok: true })
+    }
+
+    // ───────── 云端个人数据同步（跨设备登录自动恢复全部记录） ─────────
+    if (pathname === '/api/sync/all' && req.method === 'GET') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const handsRows = db.prepare('SELECT id, payload_json FROM user_hands WHERE user_id = ? ORDER BY ts DESC LIMIT 500').all(user.id)
+      const drillsRows = db.prepare('SELECT id, payload_json FROM user_drills WHERE user_id = ? ORDER BY ts DESC LIMIT 1000').all(user.id)
+      const wrongsRows = db.prepare('SELECT payload_json FROM user_wrongs WHERE user_id = ? ORDER BY ts DESC LIMIT 300').all(user.id)
+      const prefsRow = db.prepare('SELECT settings_json, bot_overrides_json FROM user_prefs WHERE user_id = ?').get(user.id)
+      return sendJson(res, 200, {
+        hands: handsRows.map((r) => ({ ...JSON.parse(r.payload_json), id: r.id })),
+        drills: drillsRows.map((r) => ({ ...JSON.parse(r.payload_json), id: r.id })),
+        wrongs: wrongsRows.map((r) => JSON.parse(r.payload_json)),
+        settings: prefsRow?.settings_json ? JSON.parse(prefsRow.settings_json) : null,
+        botOverrides: prefsRow?.bot_overrides_json ? JSON.parse(prefsRow.bot_overrides_json) : null,
+      })
+    }
+
+    if (pathname === '/api/sync/hands' && req.method === 'POST') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const h = await readJson(req)
+      const ts = Number(h.ts || Date.now())
+      const payload = JSON.stringify({ ...h, id: undefined, ts })
+      const info = db.prepare(
+        'INSERT OR IGNORE INTO user_hands (user_id, ts, date, hero_pos, hero_net_bb, flagged, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(user.id, ts, String(h.date || ''), String(h.heroPos || ''), Number(h.heroNetBB || 0), h.flagged ? 1 : 0, payload)
+      const row = info.lastInsertRowid ? { id: Number(info.lastInsertRowid) } : db.prepare('SELECT id FROM user_hands WHERE user_id = ? AND ts = ?').get(user.id, ts)
+      return sendJson(res, 200, { ok: true, id: row?.id })
+    }
+
+    const handPatchMatch = pathname.match(/^\/api\/sync\/hands\/(\d+)$/)
+    if (handPatchMatch && req.method === 'PATCH') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const hid = Number(handPatchMatch[1])
+      const row = db.prepare('SELECT payload_json FROM user_hands WHERE id = ? AND user_id = ?').get(hid, user.id)
+      if (!row) return sendJson(res, 404, { error: '记录不存在' })
+      const patch = await readJson(req)
+      const cur = JSON.parse(row.payload_json)
+      if (Array.isArray(patch.tags)) cur.tags = patch.tags
+      if (typeof patch.note === 'string') cur.note = patch.note.slice(0, 1000)
+      db.prepare('UPDATE user_hands SET payload_json = ? WHERE id = ? AND user_id = ?').run(JSON.stringify(cur), hid, user.id)
+      return sendJson(res, 200, { ok: true })
+    }
+
+    if (pathname === '/api/sync/drills' && req.method === 'POST') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const d = await readJson(req)
+      const ts = Number(d.ts || Date.now())
+      db.prepare(
+        'INSERT OR IGNORE INTO user_drills (user_id, ts, date, drill, correct, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(user.id, ts, String(d.date || ''), String(d.drill || ''), d.correct ? 1 : 0, JSON.stringify({ ...d, id: undefined, ts }))
+      return sendJson(res, 200, { ok: true })
+    }
+
+    if (pathname === '/api/sync/wrongs' && req.method === 'PUT') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const w = await readJson(req)
+      if (!w.key) return sendJson(res, 400, { error: '缺少 key' })
+      db.prepare(
+        'INSERT INTO user_wrongs (user_id, item_key, ts, payload_json) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, item_key) DO UPDATE SET ts = excluded.ts, payload_json = excluded.payload_json'
+      ).run(user.id, String(w.key), Number(w.ts || Date.now()), JSON.stringify(w))
+      return sendJson(res, 200, { ok: true })
+    }
+
+    if (pathname === '/api/sync/wrongs' && req.method === 'DELETE') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      db.prepare('DELETE FROM user_wrongs WHERE user_id = ?').run(user.id)
+      return sendJson(res, 200, { ok: true })
+    }
+
+    const wrongDelMatch = pathname.match(/^\/api\/sync\/wrongs\/(.+)$/)
+    if (wrongDelMatch && req.method === 'DELETE') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      db.prepare('DELETE FROM user_wrongs WHERE user_id = ? AND item_key = ?').run(user.id, decodeURIComponent(wrongDelMatch[1]))
+      return sendJson(res, 200, { ok: true })
+    }
+
+    if (pathname === '/api/sync/prefs' && req.method === 'PUT') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const b = await readJson(req)
+      const prev = db.prepare('SELECT settings_json, bot_overrides_json FROM user_prefs WHERE user_id = ?').get(user.id)
+      const sj = b.settings !== undefined ? JSON.stringify(b.settings) : prev?.settings_json ?? null
+      const bj = b.botOverrides !== undefined ? JSON.stringify(b.botOverrides) : prev?.bot_overrides_json ?? null
+      db.prepare(
+        'INSERT INTO user_prefs (user_id, settings_json, bot_overrides_json, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET settings_json = excluded.settings_json, bot_overrides_json = excluded.bot_overrides_json, updated_at = excluded.updated_at'
+      ).run(user.id, sj, bj, Date.now())
+      return sendJson(res, 200, { ok: true })
+    }
+
+    if (pathname === '/api/sync/bulk' && req.method === 'POST') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      const b = await readJson(req)
+      const hands = Array.isArray(b.hands) ? b.hands.slice(0, 500) : []
+      const drills = Array.isArray(b.drills) ? b.drills.slice(0, 1000) : []
+      const wrongs = Array.isArray(b.wrongs) ? b.wrongs.slice(0, 300) : []
+      const insH = db.prepare('INSERT OR IGNORE INTO user_hands (user_id, ts, date, hero_pos, hero_net_bb, flagged, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      const insD = db.prepare('INSERT OR IGNORE INTO user_drills (user_id, ts, date, drill, correct, payload_json) VALUES (?, ?, ?, ?, ?, ?)')
+      const insW = db.prepare('INSERT OR IGNORE INTO user_wrongs (user_id, item_key, ts, payload_json) VALUES (?, ?, ?, ?)')
+      for (const h of hands) insH.run(user.id, Number(h.ts || 0), String(h.date || ''), String(h.heroPos || ''), Number(h.heroNetBB || 0), h.flagged ? 1 : 0, JSON.stringify({ ...h, id: undefined }))
+      for (const d of drills) insD.run(user.id, Number(d.ts || 0), String(d.date || ''), String(d.drill || ''), d.correct ? 1 : 0, JSON.stringify({ ...d, id: undefined }))
+      for (const w of wrongs) if (w?.key) insW.run(user.id, String(w.key), Number(w.ts || 0), JSON.stringify(w))
+      return sendJson(res, 200, { ok: true, imported: { hands: hands.length, drills: drills.length, wrongs: wrongs.length } })
+    }
+
+    if (pathname === '/api/sync/all' && req.method === 'DELETE') {
+      if (!user) return sendJson(res, 401, { error: '请先登录' })
+      db.prepare('DELETE FROM user_hands WHERE user_id = ?').run(user.id)
+      db.prepare('DELETE FROM user_drills WHERE user_id = ?').run(user.id)
+      db.prepare('DELETE FROM user_wrongs WHERE user_id = ?').run(user.id)
       return sendJson(res, 200, { ok: true })
     }
 
