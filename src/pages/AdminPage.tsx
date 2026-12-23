@@ -749,7 +749,7 @@ function ChangePasswordForm() {
     <form onSubmit={submit} className="space-y-3 pt-4 border-t hairline max-w-sm">
       <div className="text-sm text-stone-200">修改当前账号密码</div>
       <input type="password" required value={oldPassword} onChange={(e) => setOld(e.target.value)} placeholder="原密码" className="w-full bg-transparent border-b border-white/20 py-2 text-xs outline-none focus:border-[var(--gold)]" />
-      <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNew(e.target.value)} placeholder="新密码（至少 6 位）" className="w-full bg-transparent border-b border-white/20 py-2 text-xs outline-none focus:border-[var(--gold)]" />
+      <input type="password" required minLength={1} value={newPassword} onChange={(e) => setNew(e.target.value)} placeholder="新密码（无长度限制）" className="w-full bg-transparent border-b border-white/20 py-2 text-xs outline-none focus:border-[var(--gold)]" />
       <button type="submit" className="btn-gold px-5 py-2 rounded-full text-xs font-semibold cursor-pointer">保存新密码</button>
       {msg && <p className="text-xs text-emerald-300">{msg}</p>}
     </form>
@@ -801,9 +801,9 @@ function AdminUsers() {
       </div>
 
       <form onSubmit={create} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end text-xs">
-        <input value={newU} onChange={(e) => setNewU(e.target.value)} required placeholder="新账号（字母/数字）" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
+        <input value={newU} onChange={(e) => setNewU(e.target.value)} required placeholder="新账号（任意）" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
         <input value={newN} onChange={(e) => setNewN(e.target.value)} placeholder="昵称" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
-        <input value={newP} onChange={(e) => setNewP(e.target.value)} required minLength={6} type="password" placeholder="初始密码 ≥6位" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
+        <input value={newP} onChange={(e) => setNewP(e.target.value)} required minLength={1} type="password" placeholder="初始密码（任意）" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
         <select value={newRole} onChange={(e) => setNewRole(e.target.value as 'player' | 'admin')} className="bg-transparent border-b border-white/25 py-2 outline-none">
           <option value="player" className="bg-[#141210]">普通玩家</option>
           <option value="admin" className="bg-[#141210]">管理员</option>
@@ -840,8 +840,8 @@ function AdminUsers() {
                 <td className="py-3 text-right space-x-3 whitespace-nowrap">
                   <button type="button" onClick={() => patch(u.id, { chips: u.chips + 1000 })} className="text-emerald-300 hover:underline cursor-pointer">+1000码</button>
                   <button type="button" onClick={() => {
-                    const np = window.prompt(`为 ${u.username} 重置新密码（≥6位）：`)
-                    if (np && np.length >= 6) patch(u.id, { newPassword: np, revokeSessions: true })
+                    const np = window.prompt(`为 ${u.username} 重置新密码：`)
+                    if (np && np.length >= 1) patch(u.id, { newPassword: np, revokeSessions: true })
                   }} className="text-[var(--gold-bright)] hover:underline cursor-pointer">改密</button>
                   {u.role !== 'admin' && (
                     <button type="button" onClick={() => patch(u.id, { banned: !u.banned, revokeSessions: !u.banned })} className="text-rose-300 hover:underline cursor-pointer">

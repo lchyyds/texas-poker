@@ -365,8 +365,8 @@ const server = http.createServer(async (req, res) => {
       const username = String(b.username || '').trim()
       const password = String(b.password || '')
       const displayName = String(b.displayName || username).trim().slice(0, 16)
-      if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) return sendJson(res, 400, { error: '账号需为 3~20 位字母、数字或下划线' })
-      if (password.length < 6) return sendJson(res, 400, { error: '密码至少需要 6 位' })
+      if (username.length < 1 || username.length > 24) return sendJson(res, 400, { error: '请输入账号（1~24个字符）' })
+      if (password.length < 1) return sendJson(res, 400, { error: '请输入密码' })
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return sendJson(res, 409, { error: '该账号已存在' })
       const info = db.prepare(
         'INSERT INTO users (username, display_name, password_hash, role, chips, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -409,7 +409,7 @@ const server = http.createServer(async (req, res) => {
       const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id)
       if (!verifyPassword(String(b.oldPassword || ''), row.password_hash)) return sendJson(res, 400, { error: '原密码不正确' })
       const np = String(b.newPassword || '')
-      if (np.length < 6) return sendJson(res, 400, { error: '新密码至少 6 位' })
+      if (np.length < 1) return sendJson(res, 400, { error: '请输入新密码' })
       db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(np), user.id)
       return sendJson(res, 200, { ok: true })
     }
@@ -508,8 +508,8 @@ const server = http.createServer(async (req, res) => {
         const displayName = String(b.displayName || username).trim().slice(0, 16)
         const role = b.role === 'admin' ? 'admin' : 'player'
         const chips = Math.max(0, Math.round(Number(b.chips ?? 2000)))
-        if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) return sendJson(res, 400, { error: '账号需为 3~20 位字母、数字或下划线' })
-        if (password.length < 6) return sendJson(res, 400, { error: '密码至少 6 位' })
+        if (username.length < 1 || username.length > 24) return sendJson(res, 400, { error: '请输入账号（1~24个字符）' })
+        if (password.length < 1) return sendJson(res, 400, { error: '请输入密码' })
         if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return sendJson(res, 409, { error: '账号已存在' })
         db.prepare('INSERT INTO users (username, display_name, password_hash, role, chips, created_at) VALUES (?, ?, ?, ?, ?, ?)')
           .run(username, displayName, hashPassword(password), role, chips, Date.now())
@@ -523,7 +523,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof b.banned === 'boolean') db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(b.banned ? 1 : 0, id)
         if (typeof b.chips === 'number') db.prepare('UPDATE users SET chips = ? WHERE id = ?').run(Math.max(0, Math.round(b.chips)), id)
         if (b.role === 'admin' || b.role === 'player') db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role, id)
-        if (typeof b.newPassword === 'string' && b.newPassword.length >= 6) {
+        if (typeof b.newPassword === 'string' && b.newPassword.length >= 1) {
           db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.newPassword), id)
         }
         if (b.revokeSessions) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id)

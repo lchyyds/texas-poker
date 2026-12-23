@@ -3,27 +3,73 @@ import lobbyBg from '../assets/art/lobby-bg.jpg'
 import { api, type UserInfo } from '../api/client'
 import { useAppStore } from '../store/useAppStore'
 
+const REMEMBER_KEY = 'poker-remember-login-v1'
+
+function loadSaved(): { username: string; password: string; remember: boolean } {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY)
+    if (!raw) return { username: '', password: '', remember: true }
+    const d = JSON.parse(raw)
+    return { username: String(d.username || ''), password: String(d.password || ''), remember: d.remember !== false }
+  } catch {
+    return { username: '', password: '', remember: true }
+  }
+}
+
+function makeSimpleAccount() {
+  const num = Math.floor(100 + Math.random() * 900)
+  return { username: `p${num}`, password: `${Math.floor(1000 + Math.random() * 9000)}` }
+}
+
 export function LoginPage() {
   const setAuth = useAppStore((s) => s.setAuth)
+  const saved = loadSaved()
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const [username, setUsername] = useState(saved.username)
+  const [password, setPassword] = useState(saved.password)
   const [displayName, setDisplayName] = useState('')
+  const [remember, setRemember] = useState(saved.remember)
+  const [showPwd, setShowPwd] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next)
+    setError('')
+    setShowPwd(next === 'register')
+    if (next === 'register' && (!username || !password)) {
+      const def = makeSimpleAccount()
+      setUsername((u) => u || def.username)
+      setPassword((p) => p || def.password)
+      setDisplayName((n) => n || def.username)
+    }
+  }
+
+  const fillRandom = () => {
+    const def = makeSimpleAccount()
+    setUsername(def.username)
+    setPassword(def.password)
+    setDisplayName(def.username)
+    setError('')
+  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
+      const u = username.trim()
       const res = await api<{ token: string; user: UserInfo }>(
         mode === 'login' ? '/auth/login' : '/auth/register',
         {
           method: 'POST',
-          body: mode === 'login' ? { username, password } : { username, password, displayName: displayName || username },
+          body: mode === 'login' ? { username: u, password } : { username: u, password, displayName: displayName.trim() || u },
         },
       )
+      try {
+        if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ username: u, password, remember: true }))
+        else localStorage.removeItem(REMEMBER_KEY)
+      } catch {}
       setAuth(res.token, res.user)
     } catch (err) {
       setError(err instanceof Error ? err.message : '操作失败')
@@ -55,31 +101,37 @@ export function LoginPage() {
             <span>黑桃练习室</span>
           </div>
           <h1 className="font-display text-3xl sm:text-4xl text-[#f7f3ea] font-normal leading-tight">
-            {mode === 'login' ? '登录入座' : '注册玩家账号'}
+            {mode === 'login' ? '登录入座' : '快速注册'}
           </h1>
           <p className="text-xs text-stone-400 leading-relaxed">
-            登录后可进行人机练习、好友联机对战、房间实时聊天与战绩记录。管理员账号登录后可进入管理间。
+            账号密码无复杂限制，短号、中文、纯数字都可以，支持记住账号密码一键登录。
           </p>
         </div>
 
-        {/* 简洁下划线切换 */}
-        <div className="flex gap-7 border-b hairline text-sm">
-          <button
-            type="button"
-            onClick={() => { setMode('login'); setError('') }}
-            className={`relative pb-2.5 cursor-pointer transition ${mode === 'login' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-200'}`}
-          >
-            账号登录
-            {mode === 'login' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('register'); setError('') }}
-            className={`relative pb-2.5 cursor-pointer transition ${mode === 'register' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-200'}`}
-          >
-            注册新号
-            {mode === 'register' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
-          </button>
+        <div className="flex items-center justify-between border-b hairline text-sm">
+          <div className="flex gap-7">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`relative pb-2.5 cursor-pointer transition ${mode === 'login' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-200'}`}
+            >
+              账号登录
+              {mode === 'login' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('register')}
+              className={`relative pb-2.5 cursor-pointer transition ${mode === 'register' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-200'}`}
+            >
+              注册新号
+              {mode === 'register' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
+            </button>
+          </div>
+          {mode === 'register' && (
+            <button type="button" onClick={fillRandom} className="text-xs text-[var(--gold-bright)] hover:underline pb-2 cursor-pointer">
+              换一组默认
+            </button>
+          )}
         </div>
 
         <form onSubmit={submit} className="space-y-5">
@@ -91,14 +143,14 @@ export function LoginPage() {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="字母、数字或下划线（3~20位）"
+              placeholder="任意短账号都可以"
               className="w-full bg-transparent border-b border-white/25 focus:border-[var(--gold)] py-2.5 text-sm text-[#f7f3ea] placeholder:text-stone-600 outline-none transition"
             />
           </div>
 
           {mode === 'register' && (
             <div className="space-y-1.5">
-              <label className="text-[11px] tracking-[0.14em] text-stone-400">牌桌昵称</label>
+              <label className="text-[11px] tracking-[0.14em] text-stone-400">昵称（可不填，默认同账号）</label>
               <input
                 type="text"
                 maxLength={16}
@@ -111,17 +163,32 @@ export function LoginPage() {
           )}
 
           <div className="space-y-1.5">
-            <label className="text-[11px] tracking-[0.14em] text-stone-400">密码</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] tracking-[0.14em] text-stone-400">密码</label>
+              <button type="button" onClick={() => setShowPwd((v) => !v)} className="text-[11px] text-stone-400 hover:text-[var(--gold-bright)] cursor-pointer">
+                {showPwd ? '隐藏' : '显示'}
+              </button>
+            </div>
             <input
-              type="password"
+              type={showPwd ? 'text' : 'password'}
               required
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="至少 6 位"
+              placeholder="任意简单密码都可以"
               className="w-full bg-transparent border-b border-white/25 focus:border-[var(--gold)] py-2.5 text-sm text-[#f7f3ea] placeholder:text-stone-600 outline-none transition"
             />
           </div>
+
+          <label className="flex items-center gap-2 text-xs text-stone-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="w-4 h-4 accent-[#d4b06a]"
+            />
+            <span>记住账号和密码（仅保存在本机浏览器）</span>
+          </label>
 
           {error && <p className="text-xs text-rose-300">{error}</p>}
 
