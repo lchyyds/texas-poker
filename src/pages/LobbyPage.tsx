@@ -4,6 +4,7 @@ import { db, todayStr } from '../db/db'
 import { useAppStore } from '../store/useAppStore'
 
 export function LobbyPage() {
+  const user = useAppStore((s) => s.user)
   const setPlayerPage = useAppStore((s) => s.setPlayerPage)
   const setAdminPage = useAppStore((s) => s.setAdminPage)
   const setTrainSub = useAppStore((s) => s.setTrainSub)
@@ -13,6 +14,7 @@ export function LobbyPage() {
   const [netBB, setNetBB] = useState(0)
   const [todayDrills, setTodayDrills] = useState(0)
   const [wrongCount, setWrongCount] = useState(0)
+  void setToolSub
 
   useEffect(() => {
     const today = todayStr()
@@ -82,17 +84,24 @@ export function LobbyPage() {
             </button>
             <button
               type="button"
-              onClick={() => { setTrainSub('preflop'); setPlayerPage('train') }}
+              onClick={() => setPlayerPage('friends')}
               className="text-sm text-stone-200 hover:text-[var(--gold-bright)] tracking-[0.08em] border-b border-white/25 hover:border-[var(--gold)] pb-1 transition cursor-pointer"
+            >
+              好友联机
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTrainSub('preflop'); setPlayerPage('train') }}
+              className="text-sm text-stone-300/85 hover:text-[var(--gold-bright)] tracking-[0.08em] pb-1 transition cursor-pointer"
             >
               专项特训
             </button>
             <button
               type="button"
-              onClick={() => { setToolSub('equity'); setPlayerPage('tools') }}
+              onClick={() => setPlayerPage('guide')}
               className="text-sm text-stone-300/85 hover:text-[var(--gold-bright)] tracking-[0.08em] pb-1 transition cursor-pointer"
             >
-              胜率计算
+              规则打法
             </button>
           </div>
         </div>
@@ -143,13 +152,15 @@ export function LobbyPage() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAdminPage('overview')}
-            className="text-xs tracking-[0.1em] text-stone-400 hover:text-[var(--gold-bright)] transition cursor-pointer"
-          >
-            进入管理间 · 查看后台数据 →
-          </button>
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setAdminPage('overview')}
+              className="text-xs tracking-[0.1em] text-stone-400 hover:text-[var(--gold-bright)] transition cursor-pointer"
+            >
+              进入管理间 · 查看后台数据 →
+            </button>
+          )}
         </div>
       </div>
     </div>

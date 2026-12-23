@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import type { Difficulty, Style, StyleParams } from '../bots/bot'
+import { api, getToken, setToken, type UserInfo } from '../api/client'
 
 export type Space = 'player' | 'admin'
-export type PlayerPage = 'lobby' | 'play' | 'train' | 'tools'
-export type AdminPage = 'overview' | 'hands' | 'bots' | 'database' | 'settings'
+export type PlayerPage = 'lobby' | 'play' | 'friends' | 'train' | 'tools' | 'guide'
+export type AdminPage = 'overview' | 'users' | 'rooms' | 'hands' | 'bots' | 'database' | 'settings'
 export type TrainSub = 'menu' | 'preflop' | 'odds' | 'outs' | 'rank'
 export type ToolSub = 'equity' | 'matrix'
 
@@ -11,8 +12,10 @@ export interface Settings {
   fourColor: boolean
   sound: boolean
   showAdvisor: boolean
+  revealAllAtEnd: boolean
+  drillHints: boolean
   animSpeed: 'fast' | 'normal' | 'slow'
-  defaultSeats: 2 | 6
+  defaultSeats: 2 | 3 | 4 | 5 | 6 | 9
   defaultDifficulty: Difficulty
   defaultStackBB: number
   bbAmount: number
@@ -20,13 +23,15 @@ export interface Settings {
 
 export type BotOverrides = Partial<Record<Style, Partial<StyleParams>>>
 
-const KEY = 'poker-settings-v1'
+const KEY = 'poker-settings-v2'
 const BOT_KEY = 'poker-bot-overrides-v1'
 
 const DEFAULT_SETTINGS: Settings = {
-  fourColor: true,
+  fourColor: false, // 正常扑克牌颜色：红桃红、方块红、黑桃黑、梅花黑
   sound: true,
   showAdvisor: true,
+  revealAllAtEnd: true,
+  drillHints: true,
   animSpeed: 'normal',
   defaultSeats: 6,
   defaultDifficulty: 'normal',
@@ -47,6 +52,8 @@ function loadJson<T>(k: string, fallback: T): T {
 }
 
 interface AppStore {
+  user: UserInfo | null
+  authChecked: boolean
   space: Space
   playerPage: PlayerPage
   adminPage: AdminPage
@@ -54,6 +61,9 @@ interface AppStore {
   toolSub: ToolSub
   settings: Settings
   botOverrides: BotOverrides
+  checkAuth: () => Promise<void>
+  setAuth: (token: string, user: UserInfo) => void
+  logout: () => Promise<void>
   setSpace: (sp: Space) => void
   setPlayerPage: (p: PlayerPage) => void
   setAdminPage: (p: AdminPage) => void
@@ -67,6 +77,8 @@ interface AppStore {
 }
 
 export const useAppStore = create<AppStore>((set) => ({
+  user: null,
+  authChecked: false,
   space: 'player',
   playerPage: 'lobby',
   adminPage: 'overview',
@@ -74,9 +86,32 @@ export const useAppStore = create<AppStore>((set) => ({
   toolSub: 'equity',
   settings: loadJson<Settings>(KEY, DEFAULT_SETTINGS),
   botOverrides: loadJson<BotOverrides>(BOT_KEY, {}),
-  setSpace: (space) => set({ space }),
+  checkAuth: async () => {
+    const token = getToken()
+    if (!token) {
+      set({ user: null, authChecked: true })
+      return
+    }
+    try {
+      const res = await api<{ user: UserInfo }>('/auth/me')
+      set({ user: res.user, authChecked: true })
+    } catch {
+      setToken('')
+      set({ user: null, authChecked: true })
+    }
+  },
+  setAuth: (token, user) => {
+    setToken(token)
+    set({ user, authChecked: true, space: 'player', playerPage: 'lobby' })
+  },
+  logout: async () => {
+    try { await api('/auth/logout', { method: 'POST' }) } catch {}
+    setToken('')
+    set({ user: null, space: 'player', playerPage: 'lobby' })
+  },
+  setSpace: (space) => set((s) => (space === 'admin' && s.user?.role !== 'admin' ? s : { space })),
   setPlayerPage: (playerPage) => set({ space: 'player', playerPage }),
-  setAdminPage: (adminPage) => set({ space: 'admin', adminPage }),
+  setAdminPage: (adminPage) => set((s) => (s.user?.role !== 'admin' ? s : { space: 'admin', adminPage })),
   setTrainSub: (trainSub) => set({ trainSub }),
   setToolSub: (toolSub) => set({ toolSub }),
   updateSettings: (patch) =>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api, type UserInfo } from '../api/client'
 import { db, exportAllData, importAllData, type DrillAttemptRow, type HandHistoryRow } from '../db/db'
 import { useAppStore } from '../store/useAppStore'
 import { STYLES, type Style, type StyleParams } from '../bots/bot'
@@ -16,6 +17,8 @@ export function AdminPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-14">
       {adminPage === 'overview' && <AdminOverview />}
+      {adminPage === 'users' && <AdminUsers />}
+      {adminPage === 'rooms' && <AdminRooms />}
       {adminPage === 'hands' && <AdminHands />}
       {adminPage === 'bots' && <AdminBots />}
       {adminPage === 'database' && <AdminDatabase />}
@@ -647,9 +650,25 @@ function AdminSettings() {
         <label className="flex items-center justify-between py-4 cursor-pointer">
           <div>
             <div className="text-stone-100">四色扑克牌</div>
-            <div className="text-xs text-stone-500 mt-0.5">黑桃黑 / 红桃红 / 方块蓝 / 梅花绿</div>
+            <div className="text-xs text-stone-500 mt-0.5">默认关闭（标准红黑牌：红桃/方块红，黑桃/梅花黑）</div>
           </div>
           <input type="checkbox" checked={settings.fourColor} onChange={(e) => updateSettings({ fourColor: e.target.checked })} className="w-4 h-4 accent-[#d4b06a]" />
+        </label>
+
+        <label className="flex items-center justify-between py-4 cursor-pointer">
+          <div>
+            <div className="text-stone-100">每手结束亮出全部底牌</div>
+            <div className="text-xs text-stone-500 mt-0.5">包含已弃牌玩家的底牌，方便赛后复盘</div>
+          </div>
+          <input type="checkbox" checked={settings.revealAllAtEnd} onChange={(e) => updateSettings({ revealAllAtEnd: e.target.checked })} className="w-4 h-4 accent-[#d4b06a]" />
+        </label>
+
+        <label className="flex items-center justify-between py-4 cursor-pointer">
+          <div>
+            <div className="text-stone-100">特训默认开启新手提示</div>
+            <div className="text-xs text-stone-500 mt-0.5">先看思路口诀再作答</div>
+          </div>
+          <input type="checkbox" checked={settings.drillHints} onChange={(e) => updateSettings({ drillHints: e.target.checked })} className="w-4 h-4 accent-[#d4b06a]" />
         </label>
 
         <label className="flex items-center justify-between py-4 cursor-pointer">
@@ -705,6 +724,190 @@ function AdminSettings() {
         </div>
         {msg && <p className="text-xs text-emerald-300">{msg}</p>}
       </div>
+
+      <ChangePasswordForm />
+    </div>
+  )
+}
+
+function ChangePasswordForm() {
+  const [oldPassword, setOld] = useState('')
+  const [newPassword, setNew] = useState('')
+  const [msg, setMsg] = useState('')
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      await api('/auth/password', { method: 'POST', body: { oldPassword, newPassword } })
+      setOld(''); setNew('')
+      setMsg('密码已更新')
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : '修改失败')
+    }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3 pt-4 border-t hairline max-w-sm">
+      <div className="text-sm text-stone-200">修改当前账号密码</div>
+      <input type="password" required value={oldPassword} onChange={(e) => setOld(e.target.value)} placeholder="原密码" className="w-full bg-transparent border-b border-white/20 py-2 text-xs outline-none focus:border-[var(--gold)]" />
+      <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNew(e.target.value)} placeholder="新密码（至少 6 位）" className="w-full bg-transparent border-b border-white/20 py-2 text-xs outline-none focus:border-[var(--gold)]" />
+      <button type="submit" className="btn-gold px-5 py-2 rounded-full text-xs font-semibold cursor-pointer">保存新密码</button>
+      {msg && <p className="text-xs text-emerald-300">{msg}</p>}
+    </form>
+  )
+}
+
+/* ───────────── 用户与管理账号 ───────────── */
+function AdminUsers() {
+  const [users, setUsers] = useState<(UserInfo & { createdAt?: number; lastLoginAt?: number })[]>([])
+  const [newU, setNewU] = useState('')
+  const [newN, setNewN] = useState('')
+  const [newP, setNewP] = useState('')
+  const [newRole, setNewRole] = useState<'player' | 'admin'>('player')
+  const [msg, setMsg] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api<{ users: (UserInfo & { createdAt?: number; lastLoginAt?: number })[] }>('/admin/users')
+      setUsers(res.users)
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : '加载失败')
+    }
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      await api('/admin/users', { method: 'POST', body: { username: newU, displayName: newN || newU, password: newP, role: newRole } })
+      setNewU(''); setNewN(''); setNewP('')
+      setMsg('已创建账号')
+      load()
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : '创建失败')
+    }
+  }
+
+  const patch = async (id: number, body: Record<string, unknown>) => {
+    await api(`/admin/users/${id}`, { method: 'PATCH', body })
+    load()
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="border-b hairline pb-5">
+        <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Account Management</p>
+        <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">用户与管理账号</h1>
+      </div>
+
+      <form onSubmit={create} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end text-xs">
+        <input value={newU} onChange={(e) => setNewU(e.target.value)} required placeholder="新账号（字母/数字）" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
+        <input value={newN} onChange={(e) => setNewN(e.target.value)} placeholder="昵称" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
+        <input value={newP} onChange={(e) => setNewP(e.target.value)} required minLength={6} type="password" placeholder="初始密码 ≥6位" className="bg-transparent border-b border-white/25 py-2 outline-none focus:border-[var(--gold)]" />
+        <select value={newRole} onChange={(e) => setNewRole(e.target.value as 'player' | 'admin')} className="bg-transparent border-b border-white/25 py-2 outline-none">
+          <option value="player" className="bg-[#141210]">普通玩家</option>
+          <option value="admin" className="bg-[#141210]">管理员</option>
+        </select>
+        <button type="submit" className="btn-gold py-2 rounded-full font-semibold cursor-pointer">创建账号</button>
+      </form>
+      {msg && <p className="text-xs text-emerald-300">{msg}</p>}
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b hairline text-stone-500">
+              <th className="py-2.5 pr-4 font-normal">账号 / 昵称</th>
+              <th className="py-2.5 pr-4 font-normal">角色</th>
+              <th className="py-2.5 pr-4 font-normal text-right">筹码</th>
+              <th className="py-2.5 pr-4 font-normal text-right">手数 / 盈亏</th>
+              <th className="py-2.5 font-normal text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y hairline">
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td className="py-3 pr-4">
+                  <div className="text-stone-100 font-medium">{u.displayName} {u.banned && <span className="text-rose-300 ml-1">[停用]</span>}</div>
+                  <div className="text-stone-500 font-mono text-[11px]">{u.username}</div>
+                </td>
+                <td className="py-3 pr-4">
+                  <span className={u.role === 'admin' ? 'text-[var(--gold-bright)]' : 'text-stone-400'}>
+                    {u.role === 'admin' ? '管理员' : '玩家'}
+                  </span>
+                </td>
+                <td className="py-3 pr-4 text-right tabular-nums text-stone-200">{u.chips}</td>
+                <td className="py-3 pr-4 text-right tabular-nums text-stone-400">{u.handsPlayed} / {u.netChips >= 0 ? '+' : ''}{u.netChips}</td>
+                <td className="py-3 text-right space-x-3 whitespace-nowrap">
+                  <button type="button" onClick={() => patch(u.id, { chips: u.chips + 1000 })} className="text-emerald-300 hover:underline cursor-pointer">+1000码</button>
+                  <button type="button" onClick={() => {
+                    const np = window.prompt(`为 ${u.username} 重置新密码（≥6位）：`)
+                    if (np && np.length >= 6) patch(u.id, { newPassword: np, revokeSessions: true })
+                  }} className="text-[var(--gold-bright)] hover:underline cursor-pointer">改密</button>
+                  {u.role !== 'admin' && (
+                    <button type="button" onClick={() => patch(u.id, { banned: !u.banned, revokeSessions: !u.banned })} className="text-rose-300 hover:underline cursor-pointer">
+                      {u.banned ? '恢复' : '停用'}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/* ───────────── 好友房间与聊天监控 ───────────── */
+function AdminRooms() {
+  const [rooms, setRooms] = useState<{ code: string; name: string; maxSeats: number; sb: number; bb: number; seated: string[]; online: number; playing: boolean; recentMessages: { id: number; name: string; text: string }[] }[]>([])
+  const load = useCallback(async () => {
+    try {
+      const res = await api<{ rooms: typeof rooms }>('/admin/rooms')
+      setRooms(res.rooms)
+    } catch {}
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const closeRoom = async (code: string) => {
+    if (!window.confirm(`确定关闭并清理房间 ${code} 吗？`)) return
+    await api(`/admin/rooms/${code}`, { method: 'DELETE' })
+    load()
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-end justify-between border-b hairline pb-5">
+        <div>
+          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Live Rooms & Chat</p>
+          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">房间与聊天监控</h1>
+        </div>
+        <button type="button" onClick={load} className="text-xs text-[var(--gold-bright)] cursor-pointer">刷新</button>
+      </div>
+      {rooms.length === 0 ? (
+        <div className="py-12 text-center text-xs text-stone-500">目前没有活跃好友房间。</div>
+      ) : (
+        <div className="divide-y hairline border-y hairline">
+          {rooms.map((r) => (
+            <div key={r.code} className="py-4 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-sm text-stone-100 font-medium">{r.name}</span>
+                  <span className="ml-2 font-mono text-[var(--gold-bright)]">{r.code}</span>
+                  <span className="ml-3 text-stone-500">{r.seated.length}/{r.maxSeats} 座 · {r.online} 在线 · {r.sb}/{r.bb} · {r.playing ? '进行中' : '等待'}</span>
+                </div>
+                <button type="button" onClick={() => closeRoom(r.code)} className="text-rose-300 hover:underline cursor-pointer">关闭房间</button>
+              </div>
+              {r.seated.length > 0 && <div className="text-stone-400">入座：{r.seated.join('、')}</div>}
+              {r.recentMessages.length > 0 && (
+                <div className="text-stone-500 space-y-0.5 pl-3 border-l hairline">
+                  {r.recentMessages.map((m) => <div key={m.id}><span className="text-stone-300">{m.name}：</span>{m.text}</div>)}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

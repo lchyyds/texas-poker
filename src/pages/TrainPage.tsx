@@ -14,6 +14,7 @@ interface Question {
   drill: DrillType
   title: string
   subtitle?: string
+  hint: string
   hole?: Card[]
   holeB?: Card[]
   board?: Card[]
@@ -41,6 +42,7 @@ function genPreflopQ(): Question {
     drill: 'preflop',
     title: `你在 ${pos}（${POSITION_CN_MAP[pos]}），前面全部弃牌`,
     subtitle: '6 人桌 · 100 BB 有效筹码 · 标准开池范围训练',
+    hint: `位置口诀：前位（UTG/HJ）只打约前 15%~20% 的好牌（大对子、AK/AQ/AJ、高张同花）；后位（CO/BTN/SB）范围可放宽到 28%~45%。${lbl.endsWith('s') ? '你的两张牌同花，可玩性更高。' : lbl[0] === lbl[1] ? '你拿到的是口袋对子，大多数位置都能开池。' : '你的两张牌不同花，需要更高的点数才值得开池。'}`,
     hole,
     options: [
       { id: 'fold', label: '弃牌' },
@@ -73,6 +75,7 @@ function genOddsQ(): Question {
     drill: 'odds',
     title: `底池 ${pot}，对手下注 ${bet}`,
     subtitle: '问：你跟注后，需要至少多少胜率（%）才能盈亏平衡？（误差 ±2% 算对）',
+    hint: `套用公式：跟注额 ÷（原底池 + 对手下注 + 你的跟注）。这里原底池 ${pot}，对手下注 ${bet}，所以你要跟 ${bet}，跟注后总底池是 ${pot} + ${bet} + ${bet} = ${totalAfter}。算 ${bet} ÷ ${totalAfter} 即可！`,
     inputMode: 'number',
     unit: '%',
     tolerance: 2.0,
@@ -106,6 +109,7 @@ function genOutsQ(): Question {
         drill: 'outs',
         title: `数一数你的精确 Outs（下一张牌让你反超的张数）`,
         subtitle: `${isFlop ? '翻牌圈' : '转牌圈'} · 对手亮牌：${villain.map(cardLabel).join(' ')}（${describeHand([...villain, ...board]).name}）`,
+        hint: '常见参考：同花听牌约 9 张、两头顺听牌约 8 张、卡顺听牌约 4 张、两张高牌成对约 6 张。注意：如果某张牌同时让对手变成更大的葫芦/同花/顺子，就不能算作你的 outs！可点下方展开参考表。',
         hole: hero,
         holeB: villain,
         board,
@@ -142,6 +146,7 @@ function genRankQ(): Question {
       drill: 'rank',
       title: '河牌摊牌：谁的 5 张最佳牌更大？',
       subtitle: '点击你认为获胜的一方',
+      hint: '记住：只选最好的 5 张牌比较（可以只用公共牌形成平局）。牌型顺序：同花顺 > 四条 > 葫芦 > 同花 > 顺子 > 三条 > 两对 > 一对 > 高牌；同牌型再比踢脚。',
       hole: A,
       holeB: B,
       board,
@@ -182,6 +187,9 @@ export function TrainPage() {
   const trainSub = useAppStore((s) => s.trainSub)
   const setTrainSub = useAppStore((s) => s.setTrainSub)
   const sound = useAppStore((s) => s.settings.sound)
+  const drillHints = useAppStore((s) => s.settings.drillHints)
+  const updateSettings = useAppStore((s) => s.updateSettings)
+  const [showHint, setShowHint] = useState(drillHints)
 
   const [q, setQ] = useState<Question | null>(null)
   const [inputVal, setInputVal] = useState('')
@@ -215,6 +223,7 @@ export function TrainPage() {
     setQ(makeQuestion(trainSub))
     setInputVal('')
     setFeedback(null)
+    setShowHint(drillHints)
     startRef.current = Date.now()
   }, [trainSub])
 
@@ -282,6 +291,7 @@ export function TrainPage() {
     setQ(makeQuestion(trainSub))
     setInputVal('')
     setFeedback(null)
+    setShowHint(drillHints)
     startRef.current = Date.now()
   }
 
@@ -381,9 +391,24 @@ export function TrainPage() {
 
       {q && (
         <div className="space-y-6 pt-2">
-          <div className="border-b hairline pb-4">
+          <div className="border-b hairline pb-4 space-y-2">
             <h2 className="font-display text-xl sm:text-2xl font-normal text-[#f7f3ea]">{q.title}</h2>
-            {q.subtitle && <p className="mt-1.5 text-xs text-stone-400">{q.subtitle}</p>}
+            {q.subtitle && <p className="text-xs text-stone-400">{q.subtitle}</p>}
+            {!feedback && (
+              <div className="pt-1 flex items-center gap-3 text-xs">
+                <button type="button" onClick={() => setShowHint((v) => !v)} className="text-[var(--gold-bright)] hover:underline cursor-pointer">
+                  {showHint ? '隐藏新手提示' : '需要提示？'}
+                </button>
+                <button type="button" onClick={() => updateSettings({ drillHints: !drillHints })} className="text-stone-500 hover:text-stone-300 cursor-pointer">
+                  {drillHints ? '（默认开启）' : '（设为默认开启）'}
+                </button>
+              </div>
+            )}
+            {!feedback && showHint && (
+              <div className="text-xs text-[#e8d9b5] bg-amber-400/[0.07] border-l-2 border-[var(--gold)] px-3 py-2 leading-relaxed">
+                {q.hint}
+              </div>
+            )}
           </div>
 
           {/* 公共牌 */}

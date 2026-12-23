@@ -15,6 +15,8 @@ import { describeHand } from '../engine/eval'
 import { decide, DIFFICULTY, STYLES, type Difficulty, type Style } from '../bots/bot'
 import { calc } from '../equity/client'
 import { explainDecision, type DecisionBreakdown } from '../explain/explain'
+import { exactNextCardDistribution, EXACT_REFERENCE_FACTS, getPreflopData } from '../data/exactStats'
+import { api } from '../api/client'
 import { db, todayStr } from '../db/db'
 import { useAppStore } from '../store/useAppStore'
 import { CardView } from '../components/CardView'
@@ -49,51 +51,44 @@ const BOT_PROFILES: { name: string; style: Style; avatar?: string; monogram: str
     tone: 'from-indigo-800 to-slate-900',
   },
   { name: '苏研', style: 'TAG', avatar: avatarSuyan, monogram: '研', tone: 'from-rose-900 to-stone-900' },
+  { name: '阿杰', style: 'LAG', monogram: '杰', tone: 'from-cyan-800 to-slate-900' },
+  { name: '小满', style: 'STATION', monogram: '满', tone: 'from-teal-800 to-stone-900' },
+  { name: '阿澈', style: 'NIT', monogram: '澈', tone: 'from-zinc-700 to-stone-900' },
 ]
 
-// 6 人桌座位坐标（百分比，0 号位固定底部）
-const SEAT_POS_6_DESKTOP: [number, number][] = [
-  [50, 86],
-  [10, 65],
-  [12, 26],
-  [50, 12],
-  [88, 26],
-  [90, 65],
-]
-const SEAT_POS_6_MOBILE: [number, number][] = [
-  [50, 89],
-  [14, 66],
-  [15, 22],
-  [50, 8],
-  [85, 22],
-  [86, 66],
-]
-const SEAT_POS_2: [number, number][] = [
-  [50, 88],
-  [50, 10],
-]
-
-// 筹码摆放位置（桌内靠近中央，不压边线）
-const BET_POS_6_DESKTOP: [number, number][] = [
-  [50, 67],
-  [23, 57],
-  [24, 34],
-  [50, 26],
-  [76, 34],
-  [77, 57],
-]
-const BET_POS_6_MOBILE: [number, number][] = [
-  [50, 71],
-  [33, 62],
-  [33, 30],
-  [50, 22],
-  [67, 30],
-  [67, 62],
-]
-const BET_POS_2: [number, number][] = [
-  [50, 67],
-  [50, 27],
-]
+// 2/3/4/5/6/9 人桌座位坐标（百分比，0 号位固定底部）
+const SEAT_DESKTOP: Record<number, [number, number][]> = {
+  2: [[50, 86], [50, 12]],
+  3: [[50, 86], [14, 28], [86, 28]],
+  4: [[50, 86], [10, 48], [50, 12], [90, 48]],
+  5: [[50, 86], [10, 62], [22, 16], [78, 16], [90, 62]],
+  6: [[50, 86], [10, 65], [12, 26], [50, 12], [88, 26], [90, 65]],
+  9: [[50, 87], [22, 80], [8, 56], [12, 25], [34, 11], [66, 11], [88, 25], [92, 56], [78, 80]],
+}
+const SEAT_MOBILE: Record<number, [number, number][]> = {
+  2: [[50, 88], [50, 10]],
+  3: [[50, 89], [16, 24], [84, 24]],
+  4: [[50, 89], [14, 46], [50, 9], [86, 46]],
+  5: [[50, 89], [14, 65], [22, 18], [78, 18], [86, 65]],
+  6: [[50, 89], [14, 66], [15, 22], [50, 8], [85, 22], [86, 66]],
+  9: [[50, 90], [18, 76], [11, 56], [12, 32], [28, 11], [72, 11], [88, 32], [89, 56], [82, 76]],
+}
+const BET_DESKTOP: Record<number, [number, number][]> = {
+  2: [[50, 67], [50, 27]],
+  3: [[50, 67], [26, 36], [74, 36]],
+  4: [[50, 67], [22, 48], [50, 26], [78, 48]],
+  5: [[50, 67], [23, 56], [30, 28], [70, 28], [77, 56]],
+  6: [[50, 67], [23, 57], [24, 34], [50, 26], [76, 34], [77, 57]],
+  9: [[50, 69], [30, 64], [22, 52], [24, 34], [39, 25], [61, 25], [76, 34], [78, 52], [70, 64]],
+}
+const BET_MOBILE: Record<number, [number, number][]> = {
+  2: [[50, 70], [50, 24]],
+  3: [[50, 71], [30, 32], [70, 32]],
+  4: [[50, 71], [28, 46], [50, 23], [72, 46]],
+  5: [[50, 71], [32, 60], [34, 28], [66, 28], [68, 60]],
+  6: [[50, 71], [33, 62], [33, 30], [50, 22], [67, 30], [67, 62]],
+  9: [[50, 72], [30, 64], [24, 54], [25, 36], [38, 22], [62, 22], [75, 36], [76, 54], [70, 64]],
+}
 
 const STREET_CN: Record<string, string> = {
   preflop: '翻前', flop: '翻牌', turn: '转牌', river: '河牌', showdown: '摊牌',
@@ -112,7 +107,7 @@ export function PlayPage() {
   const sound = settings.sound
 
   const [started, setStarted] = useState(false)
-  const [seatsCount, setSeatsCount] = useState<2 | 6>(settings.defaultSeats)
+  const [seatsCount, setSeatsCount] = useState<2 | 3 | 4 | 5 | 6 | 9>(settings.defaultSeats)
   const [difficulty, setDifficulty] = useState<Difficulty>(settings.defaultDifficulty)
   const [stackBB, setStackBB] = useState(settings.defaultStackBB)
   const [bb, setBb] = useState(settings.bbAmount)
@@ -127,6 +122,7 @@ export function PlayPage() {
   const [advisorLoading, setAdvisorLoading] = useState(false)
   const [lastActionTag, setLastActionTag] = useState<Record<number, string>>({})
   const [showHandLog, setShowHandLog] = useState(false)
+  const [showRefFacts, setShowRefFacts] = useState(false)
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640)
 
   const stacksRef = useRef<number[]>([])
@@ -214,6 +210,16 @@ export function PlayPage() {
       tags: [],
       note: '',
       flagged,
+    }).catch(() => {})
+    api('/solo/record', {
+      method: 'POST',
+      body: {
+        net: heroNet,
+        pot: potTotal(hand),
+        board: hand.board,
+        players: hand.players.map((p) => ({ name: p.name, net: hand.result!.net[p.id] })),
+        summary: `人机 ${hand.players.length}人桌 · 盈亏 ${heroNet >= 0 ? '+' : ''}${heroNet}`,
+      },
     }).catch(() => {})
   }, [hand, handNo, botReasons, seatStyle, sound])
 
@@ -308,9 +314,9 @@ export function PlayPage() {
             {/* 人数与难度（简洁下划线选择，不用满屏方块） */}
             <div className="grid grid-cols-2 gap-8">
               <div>
-                <div className="text-[11px] tracking-[0.14em] text-stone-400 mb-2.5">牌桌人数</div>
-                <div className="flex gap-5 text-sm">
-                  {([2, 6] as const).map((n) => (
+                <div className="text-[11px] tracking-[0.14em] text-stone-400 mb-2.5">牌桌人数（可选不同对手数）</div>
+                <div className="flex flex-wrap gap-3.5 text-sm">
+                  {([2, 3, 4, 5, 6, 9] as const).map((n) => (
                     <button
                       key={n}
                       type="button"
@@ -319,7 +325,7 @@ export function PlayPage() {
                         seatsCount === n ? 'border-[var(--gold)] text-[#f6e3b9] font-medium' : 'border-transparent text-stone-400 hover:text-stone-100'
                       }`}
                     >
-                      {n === 2 ? '单挑' : '6 人桌'}
+                      {n}人
                     </button>
                   ))}
                 </div>
@@ -366,8 +372,8 @@ export function PlayPage() {
 
             {/* 同桌对手头像与风格 */}
             <div className="border-t hairline pt-5 space-y-3">
-              <div className="text-[11px] tracking-[0.14em] text-stone-400">同桌对手（可在管理间微调参数）</div>
-              <div className="divide-y hairline">
+              <div className="text-[11px] tracking-[0.14em] text-stone-400">同桌对手（{seatsCount - 1} 名，可在管理间微调参数）</div>
+              <div className="divide-y hairline max-h-60 overflow-y-auto pr-1">
                 {Array.from({ length: seatsCount - 1 }, (_, i) => {
                   const prof = BOT_PROFILES[i]
                   return (
@@ -419,11 +425,17 @@ export function PlayPage() {
   }
 
   /* ──────────── 实战牌桌界面 ──────────── */
-  const coords = hand.players.length === 2 ? SEAT_POS_2 : isMobile ? SEAT_POS_6_MOBILE : SEAT_POS_6_DESKTOP
-  const betCoords = hand.players.length === 2 ? BET_POS_2 : isMobile ? BET_POS_6_MOBILE : BET_POS_6_DESKTOP
+  const nPl = hand.players.length
+  const coords = (isMobile ? SEAT_MOBILE[nPl] : SEAT_DESKTOP[nPl]) ?? (isMobile ? SEAT_MOBILE[6] : SEAT_DESKTOP[6])
+  const betCoords = (isMobile ? BET_MOBILE[nPl] : BET_DESKTOP[nPl]) ?? (isMobile ? BET_MOBILE[6] : BET_DESKTOP[6])
   const pot = potTotal(hand)
   const collected = potCollected(hand)
   const heroDesc = hand.players[0].hole.length === 2 && hand.board.length >= 3 ? describeHand([...hand.players[0].hole, ...hand.board]) : null
+  const heroPosNow = positionOf(hand, 0)
+  const preData = hand.players[0].hole.length === 2 && hand.board.length === 0 ? getPreflopData(hand.players[0].hole, heroPosNow) : null
+  const nextDist = hand.players[0].hole.length === 2 && hand.board.length >= 3 && hand.board.length < 5
+    ? exactNextCardDistribution(hand.players[0].hole, hand.board)
+    : null
 
   const potPreset = (frac: number) => {
     if (!legal) return
@@ -452,10 +464,17 @@ export function PlayPage() {
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
+              onClick={() => updateSettings({ revealAllAtEnd: !settings.revealAllAtEnd })}
+              className={`hidden sm:inline cursor-pointer transition ${settings.revealAllAtEnd ? 'text-[var(--gold-bright)]' : 'text-stone-500'}`}
+            >
+              结束全亮{settings.revealAllAtEnd ? '开' : '关'}
+            </button>
+            <button
+              type="button"
               onClick={() => updateSettings({ showAdvisor: !settings.showAdvisor })}
               className={`cursor-pointer transition ${settings.showAdvisor ? 'text-emerald-300' : 'text-stone-500'}`}
             >
-              辅助{settings.showAdvisor ? '开' : '关'}
+              数据辅助{settings.showAdvisor ? '开' : '关'}
             </button>
             <button
               type="button"
@@ -537,7 +556,7 @@ export function PlayPage() {
               const isHero = seat === 0
               const active = !hand.finished && hand.toAct === seat
               const pos = positionOf(hand, seat)
-              const showCards = isHero || (hand.finished && hand.result?.showdown && !p.folded)
+              const showCards = isHero || (hand.finished && (settings.revealAllAtEnd || (hand.result?.showdown && !p.folded)))
               const net = hand.finished && hand.result ? hand.result.net[seat] : 0
               const isWinner = hand.finished && hand.result ? hand.result.won[seat] > 0 : false
               const pDesc = showCards && hand.board.length >= 3 && !p.folded ? describeHand([...p.hole, ...hand.board]) : null
@@ -659,11 +678,11 @@ export function PlayPage() {
           </div>
         </div>
 
-        {/* 极简实时计算提示条（无边框卡片，仅细线分割） */}
+        {/* 桌面精确大数据辅助面板（来自 D1~D5 组合数学精确计算，非模拟） */}
         {settings.showAdvisor && isHeroTurn && (
-          <div className="px-2 py-1.5 border-y hairline text-xs">
+          <div className="px-2 py-2 border-y hairline text-xs space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <span
                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                     advisorLoading
@@ -675,24 +694,58 @@ export function PlayPage() {
                           : 'bg-[var(--gold)]'
                   }`}
                 />
-                <span className="text-stone-100 truncate">
-                  {advisorLoading ? '精确计算胜率中…' : advisor?.headline ?? '—'}
-                </span>
-                {advisor && !advisorLoading && (
-                  <span className="hidden sm:inline text-[11px] text-stone-500">
-                    {advisor.exact ? '精确查表/穷举' : '大样本估算'}
+                {preData ? (
+                  <span className="text-stone-100">
+                    起手 <span className="text-[var(--gold-bright)] font-semibold">{preData.label}</span>
+                    <span className="text-stone-400"> · 第 {preData.rank}/169 名（前 {preData.topPct.toFixed(0)}%）· 精确胜率 {(preData.exactVs1 * 100).toFixed(1)}% · 参考：</span>
+                    <span className="text-emerald-300 font-medium">{preData.recommended}</span>
+                  </span>
+                ) : (
+                  <span className="text-stone-100 truncate">
+                    {advisorLoading ? '正在精确计算…' : advisor?.headline ?? '—'}
+                    {heroDesc && <span className="text-stone-400 ml-2">当前：{heroDesc.name}</span>}
                   </span>
                 )}
               </div>
-              {advisor && (
-                <button type="button" onClick={() => setShowWhy((v) => !v)} className="text-[var(--gold-bright)] hover:underline shrink-0 cursor-pointer">
-                  {showWhy ? '收起推导' : '展开推导'}
+              <div className="flex items-center gap-3 shrink-0">
+                <button type="button" onClick={() => setShowRefFacts((v) => !v)} className="text-stone-400 hover:text-stone-200 cursor-pointer">
+                  概率表
                 </button>
-              )}
+                <button type="button" onClick={() => setShowWhy((v) => !v)} className="text-[var(--gold-bright)] hover:underline cursor-pointer">
+                  {showWhy ? '收起数据' : '详细数据'}
+                </button>
+              </div>
             </div>
-            {showWhy && advisor && (
-              <div className="mt-2 pt-2 border-t hairline space-y-1 text-stone-300 font-mono text-[11px] leading-relaxed">
-                {advisor.lines.map((line, i) => <div key={i}>{line}</div>)}
+
+            {showWhy && (
+              <div className="pt-2 border-t hairline space-y-1.5 text-stone-300 text-[11px] leading-relaxed">
+                {preData && (
+                  <div className="text-emerald-200/90">
+                    {preData.advice}（共 {preData.combos} 种花色组合；对 2 人 {(preData.vs2 * 100).toFixed(1)}%、对 5 人 {(preData.vs5 * 100).toFixed(1)}%）
+                  </div>
+                )}
+                {nextDist && nextDist.upgrades.length > 0 && (
+                  <div className="text-[#f5dfb0]">
+                    下一张精确改进概率（剩余 {nextDist.unseen} 张牌逐张穷举）：
+                    {nextDist.upgrades.map((u) => ` ${u.name} ${u.count}张(${u.pct.toFixed(1)}%)`).join(' · ')}
+                  </div>
+                )}
+                {advisor && (
+                  <div className="font-mono text-stone-400 space-y-0.5">
+                    {advisor.lines.map((line, i) => <div key={i}>{line}</div>)}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {showRefFacts && (
+              <div className="pt-2 border-t hairline grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px] text-stone-400">
+                {EXACT_REFERENCE_FACTS.map((f) => (
+                  <div key={f.spot} className="flex justify-between gap-2">
+                    <span className="truncate">{f.spot}</span>
+                    <span className="text-[var(--gold-bright)] font-mono shrink-0">{f.exact}</span>
+                  </div>
+                ))}
               </div>
             )}
           </div>
