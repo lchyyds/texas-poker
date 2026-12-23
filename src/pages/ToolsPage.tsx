@@ -14,27 +14,32 @@ export function ToolsPage() {
   const setToolSub = useAppStore((s) => s.setToolSub)
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-xl sm:text-2xl font-semibold">计算工具</h1>
-        <div className="flex bg-white/[0.06] rounded-lg p-1 text-xs">
+    <div className="max-w-5xl mx-auto px-5 sm:px-8 pt-6 sm:pt-10 pb-12 space-y-7">
+      <div className="flex items-end justify-between gap-4 border-b hairline pb-4 flex-wrap">
+        <div>
+          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Exact Calculators</p>
+          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">计算工具</h1>
+        </div>
+        <div className="flex gap-6 text-sm">
           <button
             type="button"
             onClick={() => setToolSub('equity')}
-            className={`px-3 py-1.5 rounded-md cursor-pointer transition ${
-              toolSub === 'equity' ? 'bg-amber-400 text-[#101c16] font-semibold' : 'text-stone-300'
+            className={`relative pb-1.5 cursor-pointer transition ${
+              toolSub === 'equity' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
             }`}
           >
             精确胜率计算器
+            {toolSub === 'equity' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
           </button>
           <button
             type="button"
             onClick={() => setToolSub('matrix')}
-            className={`px-3 py-1.5 rounded-md cursor-pointer transition ${
-              toolSub === 'matrix' ? 'bg-amber-400 text-[#101c16] font-semibold' : 'text-stone-300'
+            className={`relative pb-1.5 cursor-pointer transition ${
+              toolSub === 'matrix' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
             }`}
           >
             起手牌强度表
+            {toolSub === 'matrix' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
           </button>
         </div>
       </div>

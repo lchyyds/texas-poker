@@ -287,44 +287,51 @@ export function TrainPage() {
 
   if (trainSub === 'menu') {
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-        <div className="flex items-end justify-between gap-3">
+      <div className="max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-12 space-y-10">
+        <div className="flex items-end justify-between gap-4 border-b hairline pb-5">
           <div>
-            <h1 className="text-2xl font-semibold">专项训练</h1>
-            <p className="mt-1 text-sm text-stone-400">所有判题依据均为精确数据库与公式，答错自动记入错题本。</p>
+            <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Skill Drills</p>
+            <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">专项特训</h1>
+            <p className="mt-1.5 text-xs text-stone-400">判题全部来自精确数据库与数学公式，错题自动收入错题本。</p>
           </div>
           <button
             type="button"
             onClick={() => setShowWrongs((v) => !v)}
-            className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-xs text-stone-200 cursor-pointer shrink-0"
+            className="text-xs text-[var(--gold-bright)] hover:underline cursor-pointer shrink-0 pb-1"
           >
             错题本（{wrongs.length}）
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {DRILL_META.map((d) => (
+        <div className="divide-y hairline border-b hairline">
+          {DRILL_META.map((d, i) => (
             <button
               key={d.id}
               type="button"
               onClick={() => setTrainSub(d.id)}
-              className="text-left p-5 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.06] transition cursor-pointer"
+              className="w-full py-5 flex items-center justify-between gap-6 text-left hover:bg-white/[0.025] px-2 -mx-2 rounded-lg transition cursor-pointer group"
             >
-              <div className="text-base font-medium text-amber-200">{d.title}</div>
-              <p className="mt-1.5 text-xs text-stone-400 leading-relaxed">{d.desc}</p>
+              <div className="flex items-baseline gap-5 min-w-0">
+                <span className="text-xs font-mono text-[var(--gold)]/75 shrink-0">0{i + 1}</span>
+                <div className="min-w-0">
+                  <div className="text-lg font-medium text-[#f5f1e8] group-hover:text-[var(--gold-bright)] transition">{d.title}</div>
+                  <p className="mt-1 text-xs text-stone-400 leading-relaxed">{d.desc}</p>
+                </div>
+              </div>
+              <span className="text-stone-500 group-hover:text-[var(--gold-bright)] group-hover:translate-x-1 transition shrink-0">→</span>
             </button>
           ))}
         </div>
 
         {showWrongs && (
-          <div className="space-y-2 pt-2">
+          <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-medium text-stone-300">错题本</h2>
+              <h2 className="text-sm font-medium text-stone-200">错题本</h2>
               {wrongs.length > 0 && (
                 <button
                   type="button"
                   onClick={async () => { await db.wrongs.clear(); loadWrongs() }}
-                  className="text-xs text-rose-300 hover:text-rose-200 cursor-pointer"
+                  className="text-xs text-rose-300/85 hover:text-rose-200 cursor-pointer"
                 >
                   清空错题本
                 </button>
@@ -333,9 +340,9 @@ export function TrainPage() {
             {wrongs.length === 0 ? (
               <p className="text-xs text-stone-500 py-4">暂时没有错题，去刷几道吧。</p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y hairline border-y hairline">
                 {wrongs.map((w) => (
-                  <div key={w.key} className="p-3 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs space-y-1">
+                  <div key={w.key} className="py-3 text-xs space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium text-stone-200">{w.questionText}</span>
                       <span className="text-rose-300/90 shrink-0">错 {w.missCount} 次</span>
@@ -373,10 +380,10 @@ export function TrainPage() {
       </div>
 
       {q && (
-        <div className="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-5 space-y-5">
-          <div>
-            <h2 className="text-lg font-semibold text-stone-100">{q.title}</h2>
-            {q.subtitle && <p className="mt-1 text-xs text-stone-400">{q.subtitle}</p>}
+        <div className="space-y-6 pt-2">
+          <div className="border-b hairline pb-4">
+            <h2 className="font-display text-xl sm:text-2xl font-normal text-[#f7f3ea]">{q.title}</h2>
+            {q.subtitle && <p className="mt-1.5 text-xs text-stone-400">{q.subtitle}</p>}
           </div>
 
           {/* 公共牌 */}
@@ -490,7 +497,7 @@ export function TrainPage() {
               <button
                 type="button"
                 onClick={next}
-                className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#101c16] font-semibold text-sm cursor-pointer"
+                className="btn-gold w-full py-3 rounded-full font-semibold text-sm tracking-wider cursor-pointer"
               >
                 下一题
               </button>

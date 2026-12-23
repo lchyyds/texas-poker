@@ -1,132 +1,191 @@
 import type { ReactNode } from 'react'
-import { useAppStore, type Page } from '../store/useAppStore'
+import { useAppStore, type AdminPage, type PlayerPage } from '../store/useAppStore'
 import { unlockAudio, playSfx } from '../utils/audio'
 
-const NAV_ITEMS: { id: Page; label: string; short: string }[] = [
-  { id: 'home', label: '首页', short: '首页' },
-  { id: 'play', label: '实战对局', short: '实战' },
-  { id: 'train', label: '专项训练', short: '训练' },
-  { id: 'tools', label: '计算工具', short: '工具' },
-  { id: 'review', label: '手牌复盘', short: '复盘' },
-  { id: 'stats', label: '数据统计', short: '统计' },
+const PLAYER_NAV: { id: PlayerPage; label: string }[] = [
+  { id: 'lobby', label: '大厅' },
+  { id: 'play', label: '上桌' },
+  { id: 'train', label: '特训' },
+  { id: 'tools', label: '计算' },
 ]
 
-export function Shell({ children, hideMobileBottom = false }: { children: ReactNode; hideMobileBottom?: boolean }) {
-  const page = useAppStore((s) => s.page)
-  const setPage = useAppStore((s) => s.setPage)
+const ADMIN_NAV: { id: AdminPage; label: string }[] = [
+  { id: 'overview', label: '总览' },
+  { id: 'hands', label: '牌局库' },
+  { id: 'bots', label: '对手参数' },
+  { id: 'database', label: '数据库' },
+  { id: 'settings', label: '设置' },
+]
+
+export function Shell({
+  children,
+  transparentHeader = false,
+  hideMobileBottom = false,
+}: {
+  children: ReactNode
+  transparentHeader?: boolean
+  hideMobileBottom?: boolean
+}) {
+  const space = useAppStore((s) => s.space)
+  const playerPage = useAppStore((s) => s.playerPage)
+  const adminPage = useAppStore((s) => s.adminPage)
+  const setPlayerPage = useAppStore((s) => s.setPlayerPage)
+  const setAdminPage = useAppStore((s) => s.setAdminPage)
   const sound = useAppStore((s) => s.settings.sound)
   const toggleSound = useAppStore((s) => s.toggleSound)
 
-  const go = (p: Page) => {
+  const goPlayer = (p: PlayerPage) => {
     unlockAudio()
     playSfx('click', sound)
-    setPage(p)
+    setPlayerPage(p)
+  }
+  const goAdmin = (p: AdminPage) => {
+    unlockAudio()
+    playSfx('click', sound)
+    setAdminPage(p)
   }
 
   return (
     <div
-      className="min-h-dvh flex flex-col bg-[#0d1714] text-stone-100"
+      className="min-h-dvh flex flex-col bg-[#0b0c0b] text-[#f4f1ea]"
       onPointerDown={unlockAudio}
     >
-      {/* 顶部栏：桌面端完整导航，手机端精简只留标题 + 静音 + 设置 */}
+      {/* 极简顶部导航：无方框堆砌，靠底部细线指示当前页 */}
       <header
-        className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0d1714]/92 backdrop-blur-md"
+        className={`fixed top-0 left-0 right-0 z-40 transition-colors ${
+          transparentHeader
+            ? 'bg-gradient-to-b from-black/75 via-black/35 to-transparent'
+            : 'bg-[#0b0c0b]/88 backdrop-blur-md border-b hairline'
+        }`}
         style={{ paddingTop: 'var(--sat)' }}
       >
-        <div className="max-w-6xl mx-auto px-3 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+          {/* 品牌标识 */}
           <button
             type="button"
-            onClick={() => go('home')}
-            className="flex items-center gap-2 text-left shrink-0 cursor-pointer"
+            onClick={() => (space === 'player' ? goPlayer('lobby') : goAdmin('overview'))}
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer group"
           >
-            <span className="w-6 h-6 rounded-full bg-amber-400/90 text-[#0d1714] text-xs font-black flex items-center justify-center">
-              ♠
-            </span>
-            <span className="text-sm sm:text-base font-semibold tracking-wide text-stone-100">
-              德州扑克练习室
+            <span className="text-[var(--gold-bright)] text-lg leading-none select-none">♠</span>
+            <span className="text-[14px] sm:text-[15px] font-medium tracking-[0.06em] text-[#f4f1ea]">
+              {space === 'player' ? '黑桃练习室' : '黑桃 · 管理间'}
             </span>
           </button>
 
-          <nav className="hidden md:flex items-center gap-1">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => go(item.id)}
-                className={`px-3 py-1.5 rounded-md text-sm transition cursor-pointer ${
-                  page === item.id
-                    ? 'bg-white/[0.11] text-amber-200 font-medium'
-                    : 'text-stone-300/80 hover:text-stone-100 hover:bg-white/[0.05]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          {/* 桌面端居中导航（仅文字 + 下划线） */}
+          <nav className="hidden md:flex items-center gap-7">
+            {space === 'player'
+              ? PLAYER_NAV.map((item) => {
+                  const active = playerPage === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goPlayer(item.id)}
+                      className={`relative h-14 flex items-center text-[13px] tracking-[0.08em] transition cursor-pointer ${
+                        active ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
+                      }`}
+                    >
+                      {item.label}
+                      {active && (
+                        <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />
+                      )}
+                    </button>
+                  )
+                })
+              : ADMIN_NAV.map((item) => {
+                  const active = adminPage === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goAdmin(item.id)}
+                      className={`relative h-14 flex items-center text-[13px] tracking-[0.06em] transition cursor-pointer ${
+                        active ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
+                      }`}
+                    >
+                      {item.label}
+                      {active && (
+                        <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />
+                      )}
+                    </button>
+                  )
+                })}
           </nav>
 
-          <div className="flex items-center gap-1 shrink-0">
+          {/* 右侧：静音 + 玩家间/管理间切换 */}
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                unlockAudio()
-                toggleSound()
-              }}
+              onClick={() => { unlockAudio(); toggleSound() }}
               aria-label={sound ? '关闭音效' : '开启音效'}
-              title={sound ? '点击静音' : '点击开启音效'}
-              className={`h-8 px-2.5 rounded-md text-xs font-medium flex items-center gap-1 transition cursor-pointer ${
-                sound
-                  ? 'text-stone-200 hover:bg-white/[0.08]'
-                  : 'text-stone-400 bg-white/[0.06]'
-              }`}
+              className="text-stone-300/85 hover:text-white text-xs tracking-wide transition cursor-pointer px-1.5 py-1"
             >
-              <span>{sound ? '🔊' : '🔇'}</span>
-              <span className="hidden sm:inline">{sound ? '音效开' : '已静音'}</span>
+              {sound ? '声开' : '静音'}
             </button>
+
+            <span className="w-px h-3.5 bg-white/15" />
+
             <button
               type="button"
-              onClick={() => go('settings')}
-              className={`h-8 px-2.5 rounded-md text-xs sm:text-sm transition cursor-pointer ${
-                page === 'settings'
-                  ? 'bg-white/[0.11] text-amber-200'
-                  : 'text-stone-300 hover:bg-white/[0.08]'
-              }`}
+              onClick={() => (space === 'player' ? goAdmin('overview') : goPlayer('lobby'))}
+              className="text-xs tracking-[0.08em] text-[var(--gold-bright)] hover:text-white transition cursor-pointer px-2 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12]"
             >
-              设置
+              {space === 'player' ? '管理间' : '返回玩家间'}
             </button>
           </div>
         </div>
       </header>
 
-      {/* 主体内容 */}
+      {/* 内容区 */}
       <main
-        className={`flex-1 w-full ${hideMobileBottom ? 'pb-2' : 'pb-20 md:pb-8'}`}
+        className={`flex-1 w-full ${transparentHeader ? '' : 'pt-14'} ${
+          hideMobileBottom ? 'pb-2' : 'pb-18 md:pb-8'
+        }`}
       >
         {children}
       </main>
 
-      {/* 手机竖屏底部导航（避开顶部挤压） */}
+      {/* 手机竖屏底部导航（清爽无方框） */}
       {!hideMobileBottom && (
         <nav
-          className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-white/[0.09] bg-[#0b1310]/95 backdrop-blur-md"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t hairline bg-[#0b0c0b]/94 backdrop-blur-md"
           style={{ paddingBottom: 'var(--sab)' }}
         >
-          <div className="grid grid-cols-6 h-14">
-            {NAV_ITEMS.map((item) => {
-              const active = page === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => go(item.id)}
-                  className={`flex flex-col items-center justify-center text-[11px] transition ${
-                    active ? 'text-amber-300 font-semibold' : 'text-stone-400'
-                  }`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full mb-1 ${active ? 'bg-amber-300' : 'bg-transparent'}`} />
-                  {item.short}
-                </button>
-              )
-            })}
+          <div className={`grid h-14 ${space === 'player' ? 'grid-cols-4' : 'grid-cols-5'}`}>
+            {space === 'player'
+              ? PLAYER_NAV.map((item) => {
+                  const active = playerPage === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goPlayer(item.id)}
+                      className={`relative flex flex-col items-center justify-center text-xs tracking-wider transition ${
+                        active ? 'text-[#f0cf8c] font-medium' : 'text-stone-400'
+                      }`}
+                    >
+                      {active && <span className="absolute top-0 w-7 h-[1.5px] bg-[var(--gold)]" />}
+                      {item.label}
+                    </button>
+                  )
+                })
+              : ADMIN_NAV.map((item) => {
+                  const active = adminPage === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goAdmin(item.id)}
+                      className={`relative flex flex-col items-center justify-center text-[11px] transition ${
+                        active ? 'text-[#f0cf8c] font-medium' : 'text-stone-400'
+                      }`}
+                    >
+                      {active && <span className="absolute top-0 w-6 h-[1.5px] bg-[var(--gold)]" />}
+                      {item.label}
+                    </button>
+                  )
+                })}
           </div>
         </nav>
       )}

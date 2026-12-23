@@ -6,13 +6,18 @@
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
+  --gold: #d4b06a;
+  --gold-bright: #e8c987;
+  --obsidian: #0b0c0b;
+  --walnut: #141210;
+  --felt-edge: #0a2017;
 }
 
 html, body, #root {
   min-height: 100%;
-  background: #0d1714;
-  color: #f3f1ea;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  background: var(--obsidian);
+  color: #f4f1ea;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -20,35 +25,149 @@ html, body, #root {
   font-variant-numeric: tabular-nums;
 }
 
-/* 克制的暗色牌桌质感，避免浮夸发光与满屏矩形框 */
-.felt-surface {
-  background:
-    radial-gradient(ellipse 80% 72% at 50% 44%, #1d4a3a 0%, #14362a 60%, #0e251d 100%);
-  box-shadow:
-    inset 0 2px 30px rgba(0, 0, 0, 0.45),
-    0 0 0 10px #2b221a,
-    0 0 0 12px rgba(196, 162, 101, 0.25),
-    0 24px 60px rgba(0, 0, 0, 0.55);
+.font-display {
+  font-family: "Georgia", "Songti SC", "STSong", "Noto Serif SC", serif;
+  letter-spacing: 0.01em;
 }
 
-.felt-surface-mobile {
-  background:
-    radial-gradient(ellipse 92% 76% at 50% 46%, #1d4a3a 0%, #14362a 62%, #0d221b 100%);
+/* 写实牌桌外沿（深棕皮革包边 + 细腻拉丝黄铜嵌线 + 真实绒布投影） */
+.poker-table-shell {
+  position: relative;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #3a2b1e 0%, #1d150f 45%, #120d09 100%);
+  padding: 14px;
   box-shadow:
-    inset 0 2px 24px rgba(0, 0, 0, 0.5),
-    0 0 0 6px #2a2119,
-    0 0 0 7px rgba(196, 162, 101, 0.25);
+    inset 0 2px 3px rgba(255, 232, 186, 0.16),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(212, 176, 106, 0.28),
+    0 32px 80px rgba(0, 0, 0, 0.78);
 }
 
+.poker-table-shell-mobile {
+  position: relative;
+  border-radius: 56px;
+  background: linear-gradient(165deg, #382a1e 0%, #1a130e 50%, #100b08 100%);
+  padding: 9px;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 232, 186, 0.14),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(212, 176, 106, 0.24),
+    0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.poker-table-felt {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    inset 0 6px 26px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 2px rgba(212, 176, 106, 0.22);
+}
+
+.poker-table-betline {
+  position: absolute;
+  inset: 13% 11%;
+  border-radius: inherit;
+  border: 1px solid rgba(232, 201, 135, 0.18);
+  pointer-events: none;
+}
+
+.poker-table-betline-mobile {
+  position: absolute;
+  inset: 11% 10%;
+  border-radius: 44px;
+  border: 1px solid rgba(232, 201, 135, 0.16);
+  pointer-events: none;
+}
+
+/* 精致扑克牌质感 */
 .playing-card-face {
-  background: linear-gradient(180deg, #ffffff 0%, #f5f3ec 100%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: linear-gradient(180deg, #ffffff 0%, #f4f1ea 100%);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.48),
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .playing-card-back {
   background:
-    repeating-linear-gradient(45deg, #1d3557 0px, #1d3557 4px, #264673 4px, #264673 8px);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 0 0 2px #f1ece1;
+    radial-gradient(circle at 50% 50%, rgba(212, 176, 106, 0.28) 0%, transparent 62%),
+    repeating-linear-gradient(45deg, #1b2838 0px, #1b2838 3px, #24354b 3px, #24354b 6px);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 2px #f2ece1,
+    inset 0 0 0 3px rgba(212, 176, 106, 0.55);
+}
+
+/* 立体筹码小图标 */
+.chip-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #f6dfab 0%, #c9a04f 58%, #7d5f24 100%);
+  border: 1.5px dashed rgba(255, 255, 255, 0.72);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* 柔和的水平细线 */
+.hairline {
+  border-color: rgba(255, 248, 232, 0.09);
+}
+
+/* 玩家行动光环 */
+@keyframes seatPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(232, 201, 135, 0.95), 0 0 18px rgba(232, 201, 135, 0.45); }
+  50% { box-shadow: 0 0 0 3px rgba(232, 201, 135, 0.55), 0 0 28px rgba(232, 201, 135, 0.2); }
+}
+.seat-active-ring {
+  animation: seatPulse 1.8s ease-in-out infinite;
+}
+
+/* 极简金铜滑块 */
+input[type="range"].poker-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, rgba(212, 176, 106, 0.55), rgba(255, 255, 255, 0.14));
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+}
+input[type="range"].poker-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #f5dfb0, #c89d4e);
+  border: 2px solid #141210;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+input[type="range"].poker-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #f5dfb0, #c89d4e);
+  border: 2px solid #141210;
+  cursor: pointer;
+}
+
+/* 金色主按钮 */
+.btn-gold {
+  background: linear-gradient(180deg, #e5c681 0%, #c69d4c 100%);
+  color: #14110c;
+  box-shadow: 0 6px 20px rgba(198, 157, 76, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.btn-gold:hover {
+  filter: brightness(1.06);
+}
+.btn-gold:active {
+  transform: scale(0.98);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -57,38 +176,4 @@ html, body, #root {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-@media (max-width: 640px) {
-  input[type="range"] {
-    height: 30px;
-  }
-}
-
-input[type="range"].poker-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  background: rgba(255, 255, 255, 0.14);
-  height: 6px;
-  border-radius: 999px;
-  outline: none;
-}
-input[type="range"].poker-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: #d9b46c;
-  border: 2px solid #16241f;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
-}
-input[type="range"].poker-slider::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: #d9b46c;
-  border: 2px solid #16241f;
-  cursor: pointer;
 }

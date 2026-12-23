@@ -55,9 +55,17 @@ function pos6(s: HandState, seat: number): string {
 
 export interface BotDecision { action: ActionInput; reason: string }
 
-export function decide(s: HandState, seat: number, style: Style, diff: Difficulty, rnd: () => number = Math.random): BotDecision {
+export function decide(
+  s: HandState,
+  seat: number,
+  style: Style,
+  diff: Difficulty,
+  rnd: () => number = Math.random,
+  override?: Partial<StyleParams>,
+): BotDecision {
   const L = legalActions(s)!
-  const st = STYLES[style], df = DIFFICULTY[diff]
+  const st: StyleParams = override ? { ...STYLES[style], ...override } : STYLES[style]
+  const df = DIFFICULTY[diff]
   const me = s.players[seat]
   const bb = s.bb
   const label = classLabel(classIndexOf(me.hole[0], me.hole[1]))
