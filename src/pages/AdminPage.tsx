@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, type UserInfo } from '../api/client'
 import { db, exportAllData, importAllData, type DrillAttemptRow, type HandHistoryRow } from '../db/db'
 import { clearAllCloudSynced, updateHandSynced } from '../db/cloudSync'
+import { analyzeHands, handPotBB } from '../stats/analyzer'
 import { useAppStore } from '../store/useAppStore'
 import { STYLES, type Style, type StyleParams } from '../bots/bot'
 import { cardLabel, classFromLabel, classIndexOf, classLabel } from '../engine/cards'
@@ -15,6 +16,7 @@ import { CardView } from '../components/CardView'
 
 export function AdminPage() {
   const adminPage = useAppStore((s) => s.adminPage)
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-14">
       {adminPage === 'overview' && <AdminOverview />}
@@ -31,6 +33,7 @@ export function AdminPage() {
 /* ───────────── 1. 总览 ───────────── */
 function AdminOverview() {
   const setAdminPage = useAppStore((s) => s.setAdminPage)
+  const setJumpHandId = useAppStore((s) => s.setJumpHandId)
   const [hands, setHands] = useState<HandHistoryRow[]>([])
   const [drills, setDrills] = useState<DrillAttemptRow[]>([])
   const [wrongs, setWrongs] = useState(0)
@@ -102,6 +105,8 @@ function AdminOverview() {
       }),
     [drills],
   )
+
+  const report = useMemo(() => analyzeHands(hands), [hands])
 
   return (
     <div className="space-y-10">
@@ -179,6 +184,93 @@ function AdminOverview() {
         </div>
       </div>
 
+      {/* 数据分析助手（基于真实手牌对比标准区间，解释为什么盈/亏） */}
+      <div className="space-y-5 pt-2 border-t hairline">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+          <div>
+            <p className="text-[11px] tracking-[0.2em] text-[var(--gold)] uppercase">Diagnostic Assistant</p>
+            <h2 className="mt-1 text-base sm:text-lg font-medium text-[#f7f3ea]">{report.headline}</h2>
+          </div>
+          {report.preflopCompliancePct !== null && (
+            <span className="text-xs text-stone-400 tabular-nums">
+              翻前开池合规率 <span className="text-[var(--gold-bright)] font-semibold">{report.preflopCompliancePct.toFixed(0)}%</span>
+            </span>
+          )}
+        </div>
+
+        <p className="text-xs text-stone-400 leading-relaxed">{report.summary}</p>
+
+        {report.findings.length > 0 && (
+          <div className="divide-y hairline border-y hairline">
+            {report.findings.map((f, i) => (
+              <div key={i} className="py-3.5 space-y-1">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${f.severity === 'high' ? 'bg-rose-400' : f.severity === 'medium' ? 'bg-[var(--gold)]' : 'bg-emerald-400'}`} />
+                  <span className="text-stone-100">{f.title}</span>
+                </div>
+                <p className="text-xs text-stone-400 pl-3.5">{f.detail}</p>
+                <p className="text-xs text-emerald-300/90 pl-3.5">建议：{f.suggestion}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {report.streetNet.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            {report.streetNet.map((sn) => (
+              <div key={sn.street} className="py-2 border-b hairline">
+                <div className="text-stone-400">{sn.cn}（{sn.hands}手）</div>
+                <div className={`mt-1 font-semibold tabular-nums ${sn.netBB > 0 ? 'text-emerald-300' : sn.netBB < 0 ? 'text-rose-300' : 'text-stone-300'}`}>
+                  {sn.netBB >= 0 ? '+' : ''}{sn.netBB.toFixed(1)} BB
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {report.preflopMistakes.length > 0 && (
+          <div className="text-xs space-y-1.5">
+            <div className="text-stone-300 font-medium">最常偏离标准范围的翻前入池（前 5）：</div>
+            <div className="flex flex-wrap gap-2">
+              {report.preflopMistakes.map((m) => (
+                <span key={`${m.pos}-${m.label}`} className="px-2.5 py-1 rounded-full bg-white/[0.05] text-stone-300 tabular-nums">
+                  {m.pos} <span className="text-[var(--gold-bright)] font-medium">{m.label}</span> ×{m.count}
+                  <span className={m.netBB >= 0 ? ' text-emerald-300 ml-1' : ' text-rose-300 ml-1'}>
+                    {m.netBB >= 0 ? '+' : ''}{m.netBB.toFixed(1)}BB
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {report.worstHands.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-xs text-stone-300 font-medium">最亏手牌 TOP {report.worstHands.length}（点击直达复盘）</div>
+            <div className="divide-y hairline border-y hairline text-xs">
+              {report.worstHands.map((w) => (
+                <button
+                  key={w.hand.id ?? w.hand.ts}
+                  type="button"
+                  onClick={() => {
+                    if (w.hand.id) setJumpHandId(w.hand.id)
+                    setAdminPage('hands')
+                  }}
+                  className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[var(--gold-bright)] font-semibold mr-2">{w.label}</span>
+                    <span className="text-stone-400 mr-2">{w.hand.heroPos} · 底池 {w.potBB.toFixed(0)}BB</span>
+                    <span className="text-stone-300">{w.reason}</span>
+                  </div>
+                  <span className="text-rose-300 font-semibold tabular-nums shrink-0">{w.hand.heroNetBB.toFixed(1)} BB →</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* 特训进度 */}
       <div className="space-y-4">
         <h2 className="text-sm font-medium text-stone-200 tracking-wide">专项特训正确率</h2>
@@ -215,6 +307,7 @@ function ProfitChart({ data }: { data: number[] }) {
   const area = `${line} L${x(data.length - 1).toFixed(1)},${zeroY.toFixed(1)} L${pad},${zeroY.toFixed(1)} Z`
   const last = data[data.length - 1]
   const stroke = last >= 0 ? '#6ee7b7' : '#fda4af'
+
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-48 border-y hairline py-2">
       <line x1={pad} y1={zeroY} x2={w - pad} y2={zeroY} stroke="rgba(255,255,255,0.16)" strokeDasharray="3 4" />
@@ -232,10 +325,15 @@ const ACTION_CN: Record<string, string> = { fold: '弃牌', check: '过牌', cal
 const QUICK_TAGS = ['被诈唬', '价值打小了', '跟注过松', '好弃牌', 'Bad Beat']
 
 function AdminHands() {
+  const jumpHandId = useAppStore((s) => s.jumpHandId)
+  const setJumpHandId = useAppStore((s) => s.setJumpHandId)
   const [hands, setHands] = useState<HandHistoryRow[]>([])
   const [selected, setSelected] = useState<HandHistoryRow | null>(null)
   const [filterPos, setFilterPos] = useState('')
   const [filterTag, setFilterTag] = useState('')
+  const [filterPot, setFilterPot] = useState<'all' | 'small' | 'mid' | 'big'>('all')
+  const [sortBy, setSortBy] = useState<'time' | 'loss' | 'win' | 'pot'>('time')
+  const [search, setSearch] = useState('')
   const [filterFlagged, setFilterFlagged] = useState(false)
   const [noteDraft, setNoteDraft] = useState('')
   const [step, setStep] = useState(0)
@@ -244,12 +342,42 @@ function AdminHands() {
     let list: HandHistoryRow[]
     if (filterTag) list = await db.hands.where('tags').equals(filterTag).reverse().sortBy('ts')
     else if (filterPos) list = await db.hands.where('heroPos').equals(filterPos).reverse().sortBy('ts')
-    else list = await db.hands.orderBy('ts').reverse().limit(300).toArray()
+    else list = await db.hands.orderBy('ts').reverse().limit(500).toArray()
     if (filterFlagged) list = list.filter((h) => h.flagged)
+    if (filterPot !== 'all') {
+      list = list.filter((h) => {
+        const pb = handPotBB(h)
+        if (filterPot === 'small') return pb < 20
+        if (filterPot === 'mid') return pb >= 20 && pb <= 60
+        return pb > 60
+      })
+    }
+    const q = search.trim().toLowerCase()
+    if (q) {
+      list = list.filter((h) => {
+        const lbl = classLabel(classIndexOf(h.heroHole[0], h.heroHole[1])).toLowerCase()
+        return lbl.includes(q) || h.heroPos.toLowerCase().includes(q) || (h.note || '').toLowerCase().includes(q) || (h.tags || []).some((t) => t.toLowerCase().includes(q))
+      })
+    }
+    if (sortBy === 'loss') list.sort((a, b) => a.heroNetBB - b.heroNetBB)
+    else if (sortBy === 'win') list.sort((a, b) => b.heroNetBB - a.heroNetBB)
+    else if (sortBy === 'pot') list.sort((a, b) => handPotBB(b) - handPotBB(a))
     setHands(list)
-  }, [filterPos, filterTag, filterFlagged])
+  }, [filterPos, filterTag, filterFlagged, filterPot, sortBy, search])
 
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    if (jumpHandId && hands.length) {
+      const target = hands.find((h) => h.id === jumpHandId)
+      if (target) {
+        setSelected(target)
+        setNoteDraft(target.note ?? '')
+        setStep(target.actions.length)
+        setJumpHandId(null)
+      }
+    }
+  }, [jumpHandId, hands, setJumpHandId])
 
   const openHand = (h: HandHistoryRow) => {
     setSelected(h)
@@ -278,7 +406,8 @@ function AdminHands() {
     const lastStreet = visibleActions[visibleActions.length - 1]?.street ?? 'preflop'
     const visibleBoard =
       lastStreet === 'preflop' ? [] : lastStreet === 'flop' ? selected.board.slice(0, 3) : lastStreet === 'turn' ? selected.board.slice(0, 4) : selected.board
-    return (
+
+  return (
       <div className="space-y-7 max-w-4xl">
         <div className="flex items-center justify-between gap-2 text-xs border-b hairline pb-4">
           <button type="button" onClick={() => setSelected(null)} className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer">
@@ -314,7 +443,8 @@ function AdminHands() {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-4 py-4 border-y hairline">
           {selected.players.map((p, seat) => {
             const net = selected.result.net[seat]
-            return (
+
+  return (
               <div key={seat} className="flex items-center justify-between gap-2 text-xs">
                 <div>
                   <div className={seat === selected.heroSeat ? 'text-[var(--gold-bright)] font-medium' : 'text-stone-200'}>{p.name}</div>
@@ -343,7 +473,8 @@ function AdminHands() {
           <div className="flex flex-wrap gap-2">
             {QUICK_TAGS.map((t) => {
               const on = selected.tags?.includes(t)
-              return (
+
+  return (
                 <button key={t} type="button" onClick={() => toggleTag(t)} className={`px-3 py-1 rounded-full text-xs cursor-pointer transition ${on ? 'btn-gold font-medium' : 'bg-white/[0.06] text-stone-300 hover:bg-white/[0.12]'}`}>{t}</button>
               )
             })}
@@ -355,6 +486,7 @@ function AdminHands() {
     )
   }
 
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b hairline pb-5">
@@ -363,6 +495,24 @@ function AdminHands() {
           <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">牌局库</h1>
         </div>
         <div className="flex flex-wrap gap-3 text-xs items-center">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜手牌/位置/笔记…"
+            className="w-36 bg-transparent border-b border-white/20 py-1 text-stone-200 placeholder:text-stone-500 outline-none focus:border-[var(--gold)]"
+          />
+          <select value={filterPot} onChange={(e) => setFilterPot(e.target.value as 'all' | 'small' | 'mid' | 'big')} className="bg-transparent border-b border-white/20 py-1 pr-2 text-stone-200 outline-none">
+            <option value="all" className="bg-[#141210]">全部底池</option>
+            <option value="small" className="bg-[#141210]">小底池 &lt;20BB</option>
+            <option value="mid" className="bg-[#141210]">中底池 20~60BB</option>
+            <option value="big" className="bg-[#141210]">大底池 &gt;60BB</option>
+          </select>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'time' | 'loss' | 'win' | 'pot')} className="bg-transparent border-b border-white/20 py-1 pr-2 text-stone-200 outline-none">
+            <option value="time" className="bg-[#141210]">按最新</option>
+            <option value="pot" className="bg-[#141210]">底池最大</option>
+            <option value="loss" className="bg-[#141210]">亏得最多</option>
+            <option value="win" className="bg-[#141210]">赢得最多</option>
+          </select>
           <select value={filterPos} onChange={(e) => { setFilterPos(e.target.value); setFilterTag('') }} className="bg-transparent border-b border-white/20 py-1 pr-2 text-stone-200 outline-none">
             <option value="" className="bg-[#141210]">全部位置</option>
             {['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((p) => <option key={p} value={p} className="bg-[#141210]">{p} · {POSITION_CN[p]}</option>)}
@@ -388,6 +538,7 @@ function AdminHands() {
                 <th className="py-2.5 pr-4 font-normal">位置</th>
                 <th className="py-2.5 pr-4 font-normal">公共牌</th>
                 <th className="py-2.5 pr-4 font-normal hidden sm:table-cell">标签</th>
+                <th className="py-2.5 pr-4 font-normal text-right">底池</th>
                 <th className="py-2.5 pr-4 font-normal text-right">盈亏</th>
                 <th className="py-2.5 font-normal text-right hidden sm:table-cell">日期</th>
               </tr>
@@ -405,6 +556,7 @@ function AdminHands() {
                     {h.flagged && <span className="text-rose-300 mr-2">重点</span>}
                     {h.tags?.map((t) => <span key={t} className="text-[var(--gold-bright)] mr-2">{t}</span>)}
                   </td>
+                  <td className="py-3 pr-4 text-right text-stone-400 tabular-nums">{handPotBB(h).toFixed(0)} BB</td>
                   <td className={`py-3 pr-4 text-right font-medium tabular-nums ${h.heroNet > 0 ? 'text-emerald-300' : h.heroNet < 0 ? 'text-rose-300' : 'text-stone-400'}`}>
                     {h.heroNetBB >= 0 ? '+' : ''}{h.heroNetBB.toFixed(1)} BB
                   </td>
@@ -439,6 +591,7 @@ function AdminBots() {
 
   const cur: StyleParams = { ...STYLES[style], ...(botOverrides[style] ?? {}) }
 
+
   return (
     <div className="space-y-8 max-w-4xl">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b hairline pb-5">
@@ -460,7 +613,8 @@ function AdminBots() {
       <div className="flex gap-6 border-b hairline">
         {(['TAG', 'LAG', 'STATION', 'NIT'] as Style[]).map((st) => {
           const active = style === st
-          return (
+
+  return (
             <button
               key={st}
               type="button"
@@ -479,7 +633,8 @@ function AdminBots() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6">
         {PARAM_META.map((m) => {
           const val = Number(cur[m.key])
-          return (
+
+  return (
             <div key={m.key} className="space-y-2">
               <div className="flex items-baseline justify-between text-xs">
                 <span className="text-stone-200">{m.label}</span>
@@ -527,6 +682,7 @@ function AdminDatabase() {
     { id: 'D5', name: '听牌 Outs 规则', detail: '翻/转牌精确逐张穷举', mode: '实时穷举' },
     { id: 'D6', name: '本地 IndexedDB', detail: `手牌 ${counts.hands} · 特训 ${counts.drills} · 错题 ${counts.wrongs}`, mode: '已建索引' },
   ]
+
 
   return (
     <div className="space-y-10">
@@ -642,6 +798,7 @@ function AdminSettings() {
     setMsg('已清空云端与本地练习记录')
   }
 
+
   return (
     <div className="space-y-8 max-w-2xl">
       <div className="border-b hairline pb-5">
@@ -750,6 +907,7 @@ function ChangePasswordForm() {
       setMsg(err instanceof Error ? err.message : '修改失败')
     }
   }
+
   return (
     <form onSubmit={submit} className="space-y-3 pt-4 border-t hairline max-w-sm">
       <div className="text-sm text-stone-200">修改当前账号密码</div>
@@ -763,6 +921,8 @@ function ChangePasswordForm() {
 
 /* ───────────── 用户与管理账号 ───────────── */
 function AdminUsers() {
+  const me = useAppStore((s) => s.user)
+  const updateUserChips = useAppStore((s) => s.updateUserChips)
   const [users, setUsers] = useState<(UserInfo & { createdAt?: number; lastLoginAt?: number })[]>([])
   const [newU, setNewU] = useState('')
   const [newN, setNewN] = useState('')
@@ -794,9 +954,29 @@ function AdminUsers() {
   }
 
   const patch = async (id: number, body: Record<string, unknown>) => {
-    await api(`/admin/users/${id}`, { method: 'PATCH', body })
+    const res = await api<{ ok: boolean; chips?: number }>(`/admin/users/${id}`, { method: 'PATCH', body })
+    if (typeof res?.chips === 'number' && me?.id === id) updateUserChips(res.chips)
+    setMsg('已更新账号信息')
     load()
   }
+
+  const editChips = (u: UserInfo) => {
+    const raw = window.prompt(
+      `调整 ${u.displayName}（${u.username}）的筹码\n当前：${u.chips}\n\n输入数字直接修改（如 5000）；\n输入 +500 增加；输入 -500 减少：`,
+      String(u.chips),
+    )
+    if (raw === null) return
+    const s = raw.trim()
+    if (!s) return
+    if (s.startsWith('+') || s.startsWith('-')) {
+      const delta = Number(s)
+      if (Number.isFinite(delta)) patch(u.id, { chipsDelta: delta })
+    } else {
+      const val = Number(s)
+      if (Number.isFinite(val)) patch(u.id, { chips: Math.max(0, Math.round(val)) })
+    }
+  }
+
 
   return (
     <div className="space-y-8">
@@ -842,12 +1022,14 @@ function AdminUsers() {
                 </td>
                 <td className="py-3 pr-4 text-right tabular-nums text-stone-200">{u.chips}</td>
                 <td className="py-3 pr-4 text-right tabular-nums text-stone-400">{u.handsPlayed} / {u.netChips >= 0 ? '+' : ''}{u.netChips}</td>
-                <td className="py-3 text-right space-x-3 whitespace-nowrap">
-                  <button type="button" onClick={() => patch(u.id, { chips: u.chips + 1000 })} className="text-emerald-300 hover:underline cursor-pointer">+1000码</button>
+                <td className="py-3 text-right space-x-2.5 whitespace-nowrap">
+                  <button type="button" onClick={() => patch(u.id, { chipsDelta: 1000 })} className="text-emerald-300 hover:underline cursor-pointer">+1000</button>
+                  <button type="button" onClick={() => patch(u.id, { chipsDelta: -1000 })} className="text-rose-300/90 hover:underline cursor-pointer">-1000</button>
+                  <button type="button" onClick={() => editChips(u)} className="text-[var(--gold-bright)] hover:underline cursor-pointer">改筹码</button>
                   <button type="button" onClick={() => {
                     const np = window.prompt(`为 ${u.username} 重置新密码：`)
                     if (np && np.length >= 1) patch(u.id, { newPassword: np, revokeSessions: true })
-                  }} className="text-[var(--gold-bright)] hover:underline cursor-pointer">改密</button>
+                  }} className="text-stone-300 hover:underline cursor-pointer">改密</button>
                   {u.role !== 'admin' && (
                     <button type="button" onClick={() => patch(u.id, { banned: !u.banned, revokeSessions: !u.banned })} className="text-rose-300 hover:underline cursor-pointer">
                       {u.banned ? '恢复' : '停用'}
@@ -879,6 +1061,7 @@ function AdminRooms() {
     await api(`/admin/rooms/${code}`, { method: 'DELETE' })
     load()
   }
+
 
   return (
     <div className="space-y-6">

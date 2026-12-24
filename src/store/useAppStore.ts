@@ -20,6 +20,7 @@ export interface Settings {
   defaultDifficulty: Difficulty
   defaultStackBB: number
   bbAmount: number
+  soloHeroStack?: number | null // 持久化单人牌桌英雄筹码，退出/刷新不再重置
 }
 
 export type BotOverrides = Partial<Record<Style, Partial<StyleParams>>>
@@ -65,6 +66,9 @@ interface AppStore {
   botOverrides: BotOverrides
   checkAuth: () => Promise<void>
   setAuth: (token: string, user: UserInfo) => void
+  updateUserChips: (chips: number, extra?: { handsPlayed?: number; netChips?: number }) => void
+  jumpHandId: number | null
+  setJumpHandId: (id: number | null) => void
   syncNow: () => Promise<void>
   logout: () => Promise<void>
   setSpace: (sp: Space) => void
@@ -88,6 +92,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   user: null,
   authChecked: false,
   syncStatus: 'idle',
+  jumpHandId: null,
+  setJumpHandId: (jumpHandId) => set({ jumpHandId }),
+  updateUserChips: (chips, extra) =>
+    set((s) => (s.user ? { user: { ...s.user, chips, ...(extra ?? {}) } } : s)),
   space: 'player',
   playerPage: 'lobby',
   adminPage: 'overview',

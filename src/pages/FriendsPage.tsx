@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, wsUrl } from '../api/client'
 import { useAppStore } from '../store/useAppStore'
 import { CardView } from '../components/CardView'
+import { BetSizer } from '../components/BetSizer'
 import { playSfx } from '../utils/audio'
 import tableFelt from '../assets/art/table-felt.jpg'
 
@@ -290,13 +291,6 @@ export function FriendsPage() {
   const rot = mySeatIdx >= 0 ? mySeatIdx : 0
   const compact9 = nMax >= 9 && isMobile
 
-  const potPreset = (frac: number) => {
-    if (!legal || !hand) return
-    const curBet = hand.players.reduce((m, p) => Math.max(m, p.bet), 0)
-    const raw = curBet + Math.round((hand.pot + legal.toCall) * frac)
-    setRaiseVal(Math.max(legal.minTo, Math.min(legal.maxTo, raw)))
-  }
-
   return (
     <div className="max-w-6xl mx-auto px-2 sm:px-5 pt-2.5 pb-10 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400 px-1">
@@ -452,19 +446,15 @@ export function FriendsPage() {
           {legal && (
             <div className="space-y-2.5 px-1">
               {(legal.canBet || legal.canRaise) && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <div className="flex items-center gap-3 text-xs">
-                    {[{ label: '1/3', f: 0.33 }, { label: '1/2', f: 0.5 }, { label: '2/3', f: 0.67 }, { label: '满池', f: 1 }].map((p) => (
-                      <button key={p.label} type="button" onClick={() => potPreset(p.f)} className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer font-medium">{p.label}</button>
-                    ))}
-                    <span className="w-px h-3 bg-white/15" />
-                    <button type="button" onClick={() => setRaiseVal(legal.maxTo)} className="text-rose-300 hover:text-rose-200 cursor-pointer font-medium">全下</button>
-                  </div>
-                  <div className="flex items-center gap-3 flex-1">
-                    <input type="range" className="poker-slider flex-1" min={legal.minTo} max={legal.maxTo} value={raiseVal} onChange={(e) => setRaiseVal(Number(e.target.value))} />
-                    <span className="w-14 text-right text-sm font-semibold tabular-nums text-[#f5dfb0]">{raiseVal}</span>
-                  </div>
-                </div>
+                <BetSizer
+                  value={raiseVal}
+                  onChange={setRaiseVal}
+                  minTo={legal.minTo}
+                  maxTo={legal.maxTo}
+                  currentBet={hand?.players.reduce((m, p) => Math.max(m, p.bet), 0) ?? 0}
+                  pot={hand?.pot ?? 0}
+                  toCall={legal.toCall}
+                />
               )}
               <div className="grid grid-cols-3 gap-2.5">
                 <button type="button" disabled={!legal.canFold} onClick={() => send({ type: 'action', action: { type: 'fold' } })} className="py-3 rounded-full bg-[#3d1c20] text-rose-100 text-sm font-medium disabled:opacity-40 cursor-pointer">弃牌</button>

@@ -21,6 +21,7 @@ import { todayStr } from '../db/db'
 import { saveHandSynced } from '../db/cloudSync'
 import { useAppStore } from '../store/useAppStore'
 import { CardView } from '../components/CardView'
+import { BetSizer } from '../components/BetSizer'
 import { playSfx } from '../utils/audio'
 import tableFelt from '../assets/art/table-felt.jpg'
 import lobbyBg from '../assets/art/lobby-bg.jpg'
@@ -102,6 +103,8 @@ const ANIM_DELAY: Record<'fast' | 'normal' | 'slow', number> = {
 }
 
 export function PlayPage() {
+  const user = useAppStore((s) => s.user)
+  const updateUserChips = useAppStore((s) => s.updateUserChips)
   const settings = useAppStore((s) => s.settings)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const botOverrides = useAppStore((s) => s.botOverrides)
@@ -147,8 +150,10 @@ export function PlayPage() {
       const curBb = bb
       const curSb = Math.max(1, Math.floor(curBb / 2))
       const defaultStack = stackBB * curBb
+      // 优先恢复已保存的云端个人桌上筹码（退出再进不会莫名重置！）
+      const savedHero = settings.soloHeroStack && settings.soloHeroStack >= curBb * 2 ? settings.soloHeroStack : null
       if (resetStacks || stacksRef.current.length !== n) {
-        stacksRef.current = Array(n).fill(defaultStack)
+        stacksRef.current = Array.from({ length: n }, (_, i) => (i === 0 ? savedHero ?? defaultStack : defaultStack))
         buttonRef.current = 0
       } else {
         stacksRef.current = stacksRef.current.map((st) => (st < curBb * 2 ? defaultStack : st))
@@ -168,7 +173,7 @@ export function PlayPage() {
       setStarted(true)
       playSfx('deal', sound)
     },
-    [seatsCount, bb, stackBB, sound],
+    [seatsCount, bb, stackBB, sound, settings.soloHeroStack],
   )
 
   const legal = useMemo(() => (hand ? legalActions(hand) : null), [hand])
@@ -183,6 +188,7 @@ export function PlayPage() {
     if (!hand || !hand.finished || !hand.result || savedHandRef.current === handNo) return
     savedHandRef.current = handNo
     stacksRef.current = hand.players.map((p) => p.stack)
+    updateSettings({ soloHeroStack: hand.players[0].stack })
     const heroNet = hand.result.net[0]
     playSfx(heroNet > 0 ? 'win' : 'click', sound)
     const heroCalls = hand.actions.filter((a) => a.seat === 0 && a.type === 'call' && a.toCall >= hand.bb * 4)
@@ -212,7 +218,7 @@ export function PlayPage() {
       note: '',
       flagged,
     })
-    api('/solo/record', {
+    api<{ ok: boolean; chips?: number; handsPlayed?: number; netChips?: number }>('/solo/record', {
       method: 'POST',
       body: {
         net: heroNet,
@@ -221,8 +227,10 @@ export function PlayPage() {
         players: hand.players.map((p) => ({ name: p.name, net: hand.result!.net[p.id] })),
         summary: `人机 ${hand.players.length}人桌 · 盈亏 ${heroNet >= 0 ? '+' : ''}${heroNet}`,
       },
+    }).then((res) => {
+      if (typeof res?.chips === 'number') updateUserChips(res.chips, { handsPlayed: res.handsPlayed, netChips: res.netChips })
     }).catch(() => {})
-  }, [hand, handNo, botReasons, seatStyle, sound])
+  }, [hand, handNo, botReasons, seatStyle, sound, updateSettings, updateUserChips])
 
   // 电脑行动（实时读取管理间的参数覆写）
   useEffect(() => {
@@ -306,9 +314,18 @@ export function PlayPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#0b0c0b]/85 via-[#0b0c0b]/78 to-[#0b0c0b]" />
 
         <div className="relative z-10 max-w-xl w-full mx-auto px-5 sm:px-8 py-10 space-y-8">
-          <div className="border-b hairline pb-5">
-            <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Select Your Table</p>
-            <h1 className="mt-1.5 font-display text-3xl font-normal text-[#f7f3ea]">选桌入座</h1>
+          <div className="border-b hairline pb-5 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Select Your Table</p>
+              <h1 className="mt-1.5 font-display text-3xl font-normal text-[#f7f3ea]">选桌入座</h1>
+            </div>
+            <div className="text-right text-xs">
+              <div className="text-stone-400">当前保留桌上筹码</div>
+              <div className="text-lg font-semibold tabular-nums text-[var(--gold-bright)]">
+                {settings.soloHeroStack ?? stackBB * bb}
+              </div>
+              <div className="text-[10px] text-stone-500">账户总筹码 {user?.chips ?? '—'}</div>
+            </div>
           </div>
 
           <div className="space-y-6">
@@ -444,6 +461,31 @@ export function PlayPage() {
     setRaiseVal(Math.max(legal.minTo, Math.min(legal.maxTo, raw)))
   }
 
+  void potPreset
+  const adjustHeroStack = () => {
+    const cur = hand.players[0].stack
+    const raw = window.prompt(
+      `当前手头筹码：${cur}（账户总筹码：${user?.chips ?? '—'}）\n输入数字直接修改；或输入 +500 加码、-500 减码（下一手生效）：`,
+      String(cur),
+    )
+    if (raw === null) return
+    const s = raw.trim()
+    let next = cur
+    if (s.startsWith('+')) next = cur + Number(s.slice(1))
+    else if (s.startsWith('-')) next = cur - Number(s.slice(1))
+    else next = Number(s)
+    if (!Number.isFinite(next)) return
+    next = Math.max(hand.bb * 2, Math.round(next))
+    stacksRef.current[0] = next
+    updateSettings({ soloHeroStack: next })
+    setHand((prev) => {
+      if (!prev) return prev
+      const copy = structuredClone(prev)
+      if (copy.finished) copy.players[0].stack = next
+      return copy
+    })
+  }
+
   return (
     <div
       className="min-h-[calc(100dvh-3.5rem)] flex flex-col justify-between px-2 sm:px-6 pt-2 pb-3"
@@ -463,6 +505,14 @@ export function PlayPage() {
             <span className="truncate">第 {handNo} 手 · {hand.sb}/{hand.bb} · {DIFFICULTY[difficulty].name}</span>
           </div>
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={adjustHeroStack}
+              className="text-[var(--gold-bright)] hover:text-white cursor-pointer"
+              title="加减或直接修改自己下一手的筹码"
+            >
+              调码
+            </button>
             <button
               type="button"
               onClick={() => updateSettings({ revealAllAtEnd: !settings.revealAllAtEnd })}
@@ -783,41 +833,16 @@ export function PlayPage() {
           ) : isHeroTurn && legal ? (
             <div className="space-y-2.5">
               {(legal.canBet || legal.canRaise) && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 px-1">
-                  <div className="flex items-center gap-3 text-xs">
-                    {[
-                      { label: '1/3', f: 0.33 },
-                      { label: '1/2', f: 0.5 },
-                      { label: '2/3', f: 0.67 },
-                      { label: '满池', f: 1 },
-                    ].map((p) => (
-                      <button
-                        key={p.label}
-                        type="button"
-                        onClick={() => potPreset(p.f)}
-                        className="text-stone-300 hover:text-[var(--gold-bright)] transition cursor-pointer font-medium"
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                    <span className="w-px h-3 bg-white/15" />
-                    <button type="button" onClick={() => setRaiseVal(legal.maxTo)} className="text-rose-300 hover:text-rose-200 cursor-pointer font-medium">
-                      全下
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-3 flex-1">
-                    <input
-                      type="range"
-                      className="poker-slider flex-1"
-                      min={legal.minTo}
-                      max={legal.maxTo}
-                      step={Math.max(1, Math.floor(hand.bb / 2))}
-                      value={raiseVal}
-                      onChange={(e) => setRaiseVal(Number(e.target.value))}
-                    />
-                    <span className="w-14 text-right text-sm font-semibold tabular-nums text-[#f5dfb0]">{raiseVal}</span>
-                  </div>
-                </div>
+                <BetSizer
+                  value={raiseVal}
+                  onChange={setRaiseVal}
+                  minTo={legal.minTo}
+                  maxTo={legal.maxTo}
+                  currentBet={hand.currentBet}
+                  pot={pot}
+                  toCall={legal.toCall}
+                  step={Math.max(1, Math.floor(hand.bb / 2))}
+                />
               )}
 
               <div className="grid grid-cols-3 gap-2.5">

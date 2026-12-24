@@ -454,11 +454,12 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { error: '请先登录' })
       const b = await readJson(req)
       const net = Math.round(Number(b.net || 0))
-      db.prepare('UPDATE users SET hands_played = hands_played + 1, net_chips = net_chips + ? WHERE id = ?').run(net, user.id)
+      db.prepare('UPDATE users SET hands_played = hands_played + 1, net_chips = net_chips + ?, chips = MAX(0, chips + ?) WHERE id = ?').run(net, net, user.id)
+      const updated = db.prepare('SELECT chips, hands_played AS handsPlayed, net_chips AS netChips FROM users WHERE id = ?').get(user.id)
       db.prepare(
         'INSERT INTO match_hands (source, room_code, user_id, ts, players_json, board_json, net_json, pot_total, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).run('solo', null, user.id, Date.now(), JSON.stringify(b.players || []), JSON.stringify(b.board || []), JSON.stringify({ hero: net }), Math.round(Number(b.pot || 0)), String(b.summary || '').slice(0, 200))
-      return sendJson(res, 200, { ok: true })
+      return sendJson(res, 200, { ok: true, chips: updated?.chips, handsPlayed: updated?.handsPlayed, netChips: updated?.netChips })
     }
 
     // ───────── 云端个人数据同步（跨设备登录自动恢复全部记录） ─────────
@@ -667,13 +668,18 @@ const server = http.createServer(async (req, res) => {
         const id = Number(userPatch[1])
         const b = await readJson(req)
         if (typeof b.banned === 'boolean') db.prepare('UPDATE users SET banned = ? WHERE id = ?').run(b.banned ? 1 : 0, id)
-        if (typeof b.chips === 'number') db.prepare('UPDATE users SET chips = ? WHERE id = ?').run(Math.max(0, Math.round(b.chips)), id)
+        if (typeof b.chipsDelta === 'number' && Number.isFinite(b.chipsDelta)) {
+          db.prepare('UPDATE users SET chips = MAX(0, chips + ?) WHERE id = ?').run(Math.round(b.chipsDelta), id)
+        } else if (typeof b.chips === 'number' && Number.isFinite(b.chips)) {
+          db.prepare('UPDATE users SET chips = ? WHERE id = ?').run(Math.max(0, Math.round(b.chips)), id)
+        }
         if (b.role === 'admin' || b.role === 'player') db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role, id)
         if (typeof b.newPassword === 'string' && b.newPassword.length >= 1) {
           db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.newPassword), id)
         }
         if (b.revokeSessions) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id)
-        return sendJson(res, 200, { ok: true })
+        const updated = db.prepare('SELECT chips FROM users WHERE id = ?').get(id)
+        return sendJson(res, 200, { ok: true, chips: updated?.chips })
       }
 
       if (pathname === '/api/admin/rooms' && req.method === 'GET') {
