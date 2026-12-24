@@ -7,7 +7,7 @@ mkdir -p /opt/texas-poker/dist /etc/nginx/snippets/apps
 # 1. Install 30-min auto-sync script & cron
 install -m 755 /tmp/poker-autosync.sh /usr/local/bin/poker-autosync.sh
 cat >/etc/cron.d/poker-autosync <<'EOF'
-*/30 * * * * root /usr/local/bin/poker-autosync.sh
+*/10 * * * * root /usr/local/bin/poker-autosync.sh
 EOF
 chmod 644 /etc/cron.d/poker-autosync
 
