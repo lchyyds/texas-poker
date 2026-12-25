@@ -1,8 +1,8 @@
 import { RANK_NAMES, SUIT_SYMBOLS, rankOf, suitOf, type Card } from '../engine/cards'
 import { useAppStore } from '../store/useAppStore'
 
-const TWO_COLOR = ['text-slate-900', 'text-red-600', 'text-red-600', 'text-slate-900']
-const FOUR_COLOR = ['text-slate-900', 'text-red-600', 'text-blue-600', 'text-emerald-700']
+const TWO_COLOR = ['text-[#1c1b18]', 'text-[#a8242e]', 'text-[#a8242e]', 'text-[#1c1b18]']
+const FOUR_COLOR = ['text-[#1c1b18]', 'text-[#a8242e]', 'text-[#2b5b8a]', 'text-[#1f6b4b]']
 
 export function suitColorClass(suit: number, fourColor: boolean): string {
   return (fourColor ? FOUR_COLOR : TWO_COLOR)[suit] ?? 'text-slate-900'

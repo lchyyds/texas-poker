@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BookOpen, ChevronRight, NotebookPen, Spade, Target, TrendingUp, Users } from 'lucide-react'
-import lobbyBg from '../assets/art/lobby-bg.jpg'
+import { ArrowRight, BookOpen, ChevronRight, Spade, Target, Users } from 'lucide-react'
+import lobbyBg from '../assets/art/lobby-hero.webp'
 import { db, todayStr } from '../db/db'
 import { useAppStore, type TrainSub } from '../store/useAppStore'
 import './lobby.css'
@@ -42,43 +42,62 @@ export function LobbyPage() {
       <div className="lobby-scene">
         <img src={lobbyBg} alt="" fetchPriority="high" />
       </div>
+
       <section className="lobby-intro">
-        <h1>读懂牌局，<br /><span>算清每一注。</span></h1>
-        <p className="lobby-lede">实战中实时计算胜率与底池赔率，<br className="md:hidden" />牌局后逐手复盘决策。</p>
+        <p className="lobby-kicker">德州扑克练习与复盘</p>
+        <h1>读懂牌局，<br />算清每一注。</h1>
+        <p className="lobby-lede">实时精确胜率与底池赔率，配合逐手复盘，把直觉练成纪律。</p>
         <div className="lobby-actions">
-          <button type="button" className="btn-gold" onClick={() => setPlayerPage('play')}>
-            入座开局 <ArrowRight size={17} />
+          <button type="button" className="btn-gold lobby-primary" onClick={() => setPlayerPage('play')}>
+            入座开局 <ArrowRight size={16} />
           </button>
-          <button type="button" className="lobby-friends" onClick={() => setPlayerPage('friends')}>
-            <Users size={17} /> 好友联机
+          <button type="button" className="lobby-secondary" onClick={() => setPlayerPage('friends')}>
+            好友联机
           </button>
-        </div>
-        <div className="lobby-links">
-          <button type="button" onClick={() => train('preflop')}><Target size={15} /> 翻前特训</button>
-          <button type="button" onClick={() => setPlayerPage('guide')}><BookOpen size={15} /> 规则打法</button>
         </div>
       </section>
 
-      <section className="lobby-stats tabular-nums" aria-label="练习统计">
-        <div>
-          <span><Spade /> 今日实战</span>
-          <strong>{todayHands.toLocaleString()} <small>手</small></strong>
-        </div>
-        <div>
-          <span><TrendingUp /> 累计盈亏</span>
-          <strong className={netBB > 0 ? 'text-emerald-300' : netBB < 0 ? 'text-rose-300' : ''}>
-            {netBB > 0 ? '+' : ''}{netBB.toFixed(1)} <small>BB</small>
-          </strong>
-        </div>
-        <button type="button" onClick={() => train('menu')}>
-          <span><Target /> 今日特训 <ChevronRight className="stat-arrow" /></span>
-          <strong>{todayDrills.toLocaleString()} <small>题</small></strong>
+      <nav className="lobby-dock tabular-nums" aria-label="快捷入口与进度">
+        <button type="button" className="dock-item" onClick={() => setPlayerPage('play')}>
+          <span className="dock-head">
+            <Spade size={15} />
+            <strong>实战牌桌</strong>
+            <ChevronRight size={14} className="dock-arrow" />
+          </span>
+          <span className="dock-meta">
+            {todayHands > 0 ? `今日 ${todayHands} 手 · ${netBB > 0 ? '+' : ''}${netBB.toFixed(1)} BB` : '2–9 人桌 · 实时辅助'}
+          </span>
         </button>
-        <button type="button" onClick={() => train('wrongs')}>
-          <span><NotebookPen /> 错题本 <ChevronRight className="stat-arrow" /></span>
-          <strong className={wrongCount > 0 ? 'text-[var(--gold-bright)]' : ''}>{wrongCount.toLocaleString()} <small>题</small></strong>
+
+        <button type="button" className="dock-item" onClick={() => setPlayerPage('friends')}>
+          <span className="dock-head">
+            <Users size={15} />
+            <strong>好友联机</strong>
+            <ChevronRight size={14} className="dock-arrow" />
+          </span>
+          <span className="dock-meta">建房邀请好友实时同桌</span>
         </button>
-      </section>
+
+        <button type="button" className="dock-item" onClick={() => train(wrongCount > 0 ? 'wrongs' : 'preflop')}>
+          <span className="dock-head">
+            <Target size={15} />
+            <strong>专项特训</strong>
+            <ChevronRight size={14} className="dock-arrow" />
+          </span>
+          <span className="dock-meta">
+            {todayDrills > 0 || wrongCount > 0 ? `今日 ${todayDrills} 题 · 错题 ${wrongCount}` : '开池、赔率与补牌训练'}
+          </span>
+        </button>
+
+        <button type="button" className="dock-item" onClick={() => setPlayerPage('guide')}>
+          <span className="dock-head">
+            <BookOpen size={15} />
+            <strong>规则与工具</strong>
+            <ChevronRight size={14} className="dock-arrow" />
+          </span>
+          <span className="dock-meta">牌型图解与起手牌矩阵</span>
+        </button>
+      </nav>
     </div>
   )
 }

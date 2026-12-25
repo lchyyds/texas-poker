@@ -55,8 +55,8 @@ export function BetSizer({
                     ? 'bg-[#b94d56] text-white'
                     : 'bg-[#332022] hover:bg-[#42282b] text-[#f0bfc4]'
                   : active
-                    ? 'bg-[#f2f0e8] text-[#141413]'
-                    : 'bg-white/[0.065] hover:bg-white/[0.11] text-[#d9d7ce]'
+                    ? 'bg-[#e8e2d5] text-[#171613]'
+                    : 'bg-white/[0.065] hover:bg-white/[0.11] text-[#d9d5ca]'
               }`}
             >
               <span className="text-xs font-medium">{p.label}</span>
