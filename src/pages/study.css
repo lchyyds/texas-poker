@@ -1,54 +1,60 @@
+/* 无框下划线页签（Apple / Anthropic 极简风格） */
 .study-tabs {
   display: flex;
-  gap: 3px;
-  padding: 4px;
-  border-radius: 12px;
-  background: rgb(255 255 255 / 3%);
-  border: 1px solid var(--line);
+  align-items: center;
+  gap: 22px;
 }
 
 .study-tabs button,
 .matrix-modes button {
-  border-radius: 8px;
-  padding: 0 16px;
-  min-height: 37px;
+  position: relative;
+  padding: 6px 0;
+  min-height: 36px;
   font-size: 14px;
+  font-weight: 450;
   color: var(--muted);
   cursor: pointer;
-  transition: background-color .18s, color .18s;
+  white-space: nowrap;
+  transition: color .15s;
 }
 
-.study-tabs button:hover, .matrix-modes button:hover { color: white; }
+.study-tabs button:hover, .matrix-modes button:hover { color: var(--ink); }
 .study-tabs button[aria-pressed="true"], .matrix-modes button[aria-pressed="true"] {
-  background-color: rgb(217 184 119 / 14%);
-  color: var(--gold-bright);
-  box-shadow: inset 0 0 0 1px rgb(217 184 119 / 20%);
+  color: var(--ink);
+  font-weight: 600;
+}
+.study-tabs button[aria-pressed="true"]::after,
+.matrix-modes button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
 }
 
-.drill-list { margin-top: -16px; }
+.drill-list { margin-top: -8px; }
 .drill-row {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   width: 100%;
-  padding: 22px 12px;
+  padding: 20px 4px;
   text-align: left;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
-  transition: background-color .18s;
+  transition: background-color .15s;
 }
-.drill-row:hover { background: rgb(255 255 255 / 3%); }
+.drill-row:hover { background: rgba(255, 255, 255, 0.025); }
 .drill-icon {
   display: grid;
-  width: 46px;
-  aspect-ratio: 1;
+  width: 28px;
   place-items: center;
-  color: var(--gold);
-  border: 1px solid rgb(217 184 119 / 18%);
-  background: rgb(217 184 119 / 6%);
-  border-radius: 14px;
+  color: var(--muted);
 }
+.drill-row:hover .drill-icon { color: var(--ink); }
 
 .equity-layout {
   display: grid;
@@ -63,13 +69,12 @@
   gap: 12px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  transition: background-color .15s;
 }
 .equity-row.is-active {
-  border-color: var(--gold);
-  background: rgb(217 184 119 / 8%);
-  color: var(--gold-bright);
+  background: rgba(255, 255, 255, 0.095);
+  color: var(--ink);
 }
 .equity-row > button:first-child {
   position: absolute;
@@ -83,15 +88,14 @@
   cursor: pointer;
   border-radius: 5px;
 }
-.equity-row .remove-card:hover { box-shadow: 0 0 0 2px #f9a8a8; }
+.equity-row .remove-card:hover { box-shadow: 0 0 0 2px rgba(240, 191, 196, 0.7); }
 .equity-empty {
   width: 36px;
   height: 50px;
   border-radius: 5px;
-  border: 1px dashed rgb(255 255 255 / 23%);
-  background: rgb(0 0 0 / 15%);
+  background: rgba(255, 255, 255, 0.06);
 }
-.is-active .equity-empty { border-color: rgb(217 184 119 / 60%); }
+.is-active .equity-empty { background: rgba(255, 255, 255, 0.12); }
 .equity-pick {
   display: grid;
   gap: 16px;
@@ -104,15 +108,14 @@
   gap: 2px;
 }
 .equity-pick button:not(:disabled) { cursor: pointer; }
-.equity-pick button.ring-2 { background: var(--gold-bright); box-shadow: none; }
+.equity-pick button.ring-2 { background: var(--ink); color: var(--ink-dark); box-shadow: none; }
 .equity-pick button > span + span { font-size: 14px; }
 .equity-pick button:focus-visible { outline-offset: 0; }
 
-.matrix-modes { display: flex; gap: 4px; }
-.matrix-modes button {
-  padding: 0 12px;
-  background-color: rgb(255 255 255 / 5%);
-  font-size: 13px;
+.matrix-modes {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
 }
 @media (max-width: 880px) {
   .equity-layout {
@@ -124,19 +127,20 @@
   .equity-pick { grid-column: auto; grid-row: auto; gap: 10px; }
 }
 @media (max-width: 767px) {
-  .study-tabs { width: 100%; gap: 2px; }
-  .study-tabs button { flex: 1; padding: 0 2px; font-size: clamp(12px, 3.4vw, 14px); }
-  .drill-row { padding: 17px 0; gap: 12px; }
-  .drill-icon { width: 38px; border-radius: 10px; }
+  .study-tabs { width: 100%; gap: 20px; overflow-x: auto; scrollbar-width: none; }
+  .study-tabs::-webkit-scrollbar { display: none; }
+  .study-tabs button { padding: 6px 0 8px; font-size: 14px; }
+  .drill-row { padding: 17px 0; gap: 14px; }
+  .drill-icon { width: 24px; }
   .tools-page.page-wrap { padding-top: 18px; }
-  .tools-page .page-heading { gap: 12px; margin-bottom: 10px; padding-bottom: 12px; }
-  .equity-row { padding: 6px 12px; gap: 8px; }
+  .tools-page .page-heading { gap: 12px; margin-bottom: 12px; padding-bottom: 12px; }
+  .equity-row { padding: 8px 12px; gap: 8px; }
   .equity-layout { gap: 12px; }
   .equity-pick { gap: 8px; }
   .equity-pick button { height: 37px; font-size: 12px; }
   .equity-row .playing-card-face, .equity-empty { width: 31px; height: 44px; }
-  .matrix-modes { width: 100%; }
-  .matrix-modes button { flex: 1 0 auto; padding: 0 4px; }
+  .matrix-modes { width: 100%; gap: 16px; overflow-x: auto; scrollbar-width: none; }
+  .matrix-modes::-webkit-scrollbar { display: none; }
 }
 @media (max-width: 360px) {
   .equity-row { padding: 7px 8px; }

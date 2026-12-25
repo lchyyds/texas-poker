@@ -79,7 +79,6 @@ export function GuidePage() {
     <div className="page-wrap">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Rules &amp; Playbook</p>
           <h1 className="page-title">规则与打法</h1>
         </div>
         <div className="study-tabs" role="group" aria-label="指南分类">
@@ -111,7 +110,7 @@ export function GuidePage() {
                 className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_5.5rem] lg:grid-cols-[12rem_13rem_1fr_7rem] items-center gap-x-3 gap-y-3 sm:gap-x-5 lg:gap-x-8 py-5 lg:py-4 max-lg:first:pt-0"
               >
                 <div className="flex items-center gap-3">
-                  <span aria-hidden="true" className="font-display text-lg text-[var(--gold)] tabular-nums w-6 shrink-0">{String(i + 1).padStart(2, '0')}</span>
+                  <span aria-hidden="true" className="text-sm font-medium text-[var(--muted)] tabular-nums w-6 shrink-0">{String(i + 1).padStart(2, '0')}</span>
                   <div>
                     <h2 className="text-base font-medium text-[#f7f3ea]">{h.name}</h2>
                     <p lang="en" className="text-xs text-[var(--muted)]">{h.en}</p>

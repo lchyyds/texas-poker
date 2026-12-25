@@ -19,7 +19,6 @@ export function ToolsPage() {
     <div className="page-wrap tools-page">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Poker Tools</p>
           <h1 className="page-title">计算工具</h1>
         </div>
         <div className="study-tabs" role="group" aria-label="选择工具">
@@ -328,7 +327,7 @@ function StrengthMatrix() {
       </div>
 
       {/* 右侧精确查表详情（D2） */}
-      <div className="lg:col-span-2 rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6 space-y-5 w-full max-w-[560px] mx-auto">
+      <div className="lg:col-span-2 rounded-2xl bg-white/[0.04] p-5 sm:p-6 space-y-5 w-full max-w-[560px] mx-auto">
         <div>
           <div className="text-xs text-stone-400">当前起手牌</div>
           <div className="mt-1 flex items-baseline gap-3">

@@ -350,7 +350,6 @@ export function TrainPage() {
       <div className="page-wrap">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Skill Drills</p>
             <h1 className="page-title">专项特训</h1>
           </div>
           <div className="study-tabs" role="group" aria-label="训练内容">
@@ -438,22 +437,22 @@ export function TrainPage() {
       {q && (
         <div className="space-y-6 pt-2">
           <div className="border-b hairline pb-4 space-y-2">
-            <p className="eyebrow">{DRILL_META.find((d) => d.id === q.drill)?.title} · 第 {sessionTotal + (feedback ? 0 : 1)} 题</p>
-            <h1 className="text-xl sm:text-2xl font-medium text-[#f7f3ea]">{q.title}</h1>
+            <p className="text-xs text-[var(--muted)]">{DRILL_META.find((d) => d.id === q.drill)?.title} · 第 {sessionTotal + (feedback ? 0 : 1)} 题</p>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#f2f0e8]">{q.title}</h1>
             {q.subtitle && <p className="text-[13px] text-[var(--muted)]">{q.subtitle}</p>}
             {!feedback && (
               <div className="pt-1 flex items-center gap-3 text-xs">
-                <button type="button" aria-expanded={showHint} onClick={() => setShowHint((v) => !v)} className="inline-flex gap-1 items-center min-h-9 text-[var(--gold-bright)] hover:underline cursor-pointer">
+                <button type="button" aria-expanded={showHint} onClick={() => setShowHint((v) => !v)} className="inline-flex gap-1 items-center min-h-9 text-[#f2f0e8] hover:opacity-80 cursor-pointer">
                   <Lightbulb size={15} />{showHint ? '收起提示' : '查看提示'}
                 </button>
                 <label className="inline-flex gap-1.5 items-center min-h-9 text-[var(--muted)] cursor-pointer">
-                  <input type="checkbox" checked={drillHints} onChange={() => updateSettings({ drillHints: !drillHints })} className="accent-[var(--gold)]" />
+                  <input type="checkbox" checked={drillHints} onChange={() => updateSettings({ drillHints: !drillHints })} className="accent-[#f2f0e8]" />
                   默认显示
                 </label>
               </div>
             )}
             {!feedback && showHint && (
-              <div className="text-[13px] text-[#e8d9b5] bg-[var(--gold)]/[0.07] border-l-2 border-[var(--gold)] px-3 py-2 leading-relaxed">
+              <div className="text-[13px] text-[#d6d4cc] bg-white/[0.045] rounded-xl px-3.5 py-2.5 leading-relaxed">
                 {q.hint}
               </div>
             )}
@@ -493,13 +492,13 @@ export function TrainPage() {
           {!feedback && (
             <div className="space-y-3 pt-1">
               {q.options && (
-                <div className={`grid gap-2 ${q.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid gap-2.5 ${q.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   {q.options.map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => submit(opt.id)}
-                      className="py-3 px-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--gold-bright)] hover:text-[#101c16] text-sm font-medium transition cursor-pointer"
+                      className="py-3.5 px-2 rounded-xl bg-white/[0.065] hover:bg-[#f2f0e8] hover:text-[#141413] text-sm font-medium transition cursor-pointer"
                     >
                       {opt.label}
                     </button>

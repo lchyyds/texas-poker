@@ -185,7 +185,6 @@ export function FriendsPage() {
       <div className="page-wrap friends-lobby">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Multiplayer</p>
             <h1 className="page-title">好友对战</h1>
             <p className="page-subtitle">建好房间后，把 6 位房号发给好友就能一起上桌。</p>
           </div>
@@ -465,8 +464,8 @@ export function FriendsPage() {
                 />
               )}
               <div className="table-actions grid grid-cols-3 gap-2.5">
-                <button type="button" disabled={!legal.canFold} onClick={() => send({ type: 'action', action: { type: 'fold' } })} className="bg-[#3d1c20] hover:bg-[#4f2429] text-rose-100 ring-1 ring-rose-300/25 font-medium disabled:opacity-40 cursor-pointer">弃牌</button>
-                <button type="button" onClick={() => send({ type: 'action', action: { type: legal.canCheck ? 'check' : 'call' } })} className="bg-[#153629] hover:bg-[#1c4636] text-emerald-50 ring-1 ring-emerald-300/25 font-medium cursor-pointer">{legal.canCheck ? '过牌' : `跟注 ${legal.callAmount}`}</button>
+                <button type="button" disabled={!legal.canFold} onClick={() => send({ type: 'action', action: { type: 'fold' } })} className="bg-[#2f1f21] hover:bg-[#3d282b] text-[#f0c4c7] font-medium disabled:opacity-40 cursor-pointer">弃牌</button>
+                <button type="button" onClick={() => send({ type: 'action', action: { type: legal.canCheck ? 'check' : 'call' } })} className="bg-[#1e2d26] hover:bg-[#263a31] text-[#c7e5d5] font-medium cursor-pointer">{legal.canCheck ? '过牌' : `跟注 ${legal.callAmount}`}</button>
                 <button type="button" disabled={!(legal.canBet || legal.canRaise)} onClick={() => send({ type: 'action', action: { type: legal.canBet ? 'bet' : 'raise', to: raiseVal } })} className="btn-gold font-semibold disabled:opacity-40 cursor-pointer">{legal.canBet ? `下注 ${raiseVal}` : legal.canRaise ? `加注 ${raiseVal}` : '—'}</button>
               </div>
             </div>

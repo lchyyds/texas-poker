@@ -113,8 +113,7 @@ function AdminOverview() {
       {/* 标题 */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b hairline pb-5">
         <div>
-          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Backend Console</p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal text-[#f7f3ea]">管理间 · 运行总览</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">运行总览</h1>
         </div>
         <div className="text-xs text-stone-400 flex items-center gap-4">
           <span>错题本 {wrongs} 条</span>
@@ -132,7 +131,7 @@ function AdminOverview() {
       {/* 无边框 KPI 指标带（仅底部细线） */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-7 gap-x-8">
         {[
-          { label: '累计实战手数', value: `${stats.n}`, sub: '已存 IndexedDB' },
+          { label: '累计实战手数', value: `${stats.n}`, sub: '已同步云端' },
           {
             label: '百手大盲盈亏 bb/100',
             value: `${stats.bb100 >= 0 ? '+' : ''}${stats.bb100.toFixed(1)}`,
@@ -491,8 +490,7 @@ function AdminHands() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b hairline pb-5">
         <div>
-          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Hand Ledger</p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">牌局库</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">牌局库</h1>
         </div>
         <div className="flex flex-wrap gap-3 text-xs items-center">
           <input
@@ -596,8 +594,7 @@ function AdminBots() {
     <div className="space-y-8 max-w-4xl">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b hairline pb-5">
         <div>
-          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Deterministic Bot Engine</p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">对手参数调校</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">对手参数调校</h1>
           <p className="mt-1 text-xs text-stone-400">修改立即保存并作用于下一手牌局，没有任何黑盒大模型。</p>
         </div>
         <button
@@ -687,8 +684,7 @@ function AdminDatabase() {
   return (
     <div className="space-y-10">
       <div className="border-b hairline pb-5">
-        <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Precomputed Tables & Index</p>
-        <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">全量数据库直查</h1>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">全量数据库直查</h1>
       </div>
 
       {/* D1~D6 清单（细线表） */}
@@ -722,7 +718,7 @@ function AdminDatabase() {
           </div>
           <div className="space-y-3 pt-1">
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-display text-[#f7f3ea]">{classLabel(a)} 胜率</span>
+              <span className="text-2xl font-semibold tracking-tight text-[#f2f0e8]">{classLabel(a)} 胜率</span>
               <span className="text-3xl font-medium tabular-nums text-[var(--gold-bright)]">{(res.equity * 100).toFixed(2)}%</span>
             </div>
             <div className="h-2 rounded-full overflow-hidden flex bg-rose-400/50">
@@ -802,8 +798,7 @@ function AdminSettings() {
   return (
     <div className="space-y-8 max-w-2xl">
       <div className="border-b hairline pb-5">
-        <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">System Preferences</p>
-        <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">设置与数据备份</h1>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">设置与数据备份</h1>
       </div>
 
       <div className="divide-y hairline border-y hairline text-sm">
@@ -981,8 +976,7 @@ function AdminUsers() {
   return (
     <div className="space-y-8">
       <div className="border-b hairline pb-5">
-        <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Account Management</p>
-        <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">用户与管理账号</h1>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">用户与管理账号</h1>
       </div>
 
       <form onSubmit={create} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end text-xs">
@@ -1067,8 +1061,7 @@ function AdminRooms() {
     <div className="space-y-6">
       <div className="flex items-end justify-between border-b hairline pb-5">
         <div>
-          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Live Rooms & Chat</p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">房间与聊天监控</h1>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f2f0e8]">房间与聊天监控</h1>
         </div>
         <button type="button" onClick={load} className="text-xs text-[var(--gold-bright)] cursor-pointer">刷新</button>
       </div>

@@ -99,15 +99,14 @@ export function LoginPage() {
         <img className="auth-photo" src={tablePhoto} alt="" fetchPriority="high" />
         <Brand />
         <div className="auth-caption">
-          <p className="eyebrow">Texas Hold’em</p>
-          <p className="font-display">每一手，都有章法。</p>
+          <p>每一手，都有章法。</p>
         </div>
       </div>
 
       <section className="auth-side" aria-labelledby="auth-title">
         <div className="auth-content">
           <div className="auth-heading">
-            <h1 id="auth-title" className="font-display">{registering ? '创建账号' : '欢迎回来'}</h1>
+            <h1 id="auth-title">{registering ? '创建账号' : '欢迎回来'}</h1>
             <p>{registering ? '账号可用中文、数字或字母，密码可自定义。' : '登录后，牌局与复盘记录将自动同步。'}</p>
           </div>
           <form onSubmit={submit} className="auth-form">

@@ -43,20 +43,19 @@ export function LobbyPage() {
         <img src={lobbyBg} alt="" fetchPriority="high" />
       </div>
       <section className="lobby-intro">
-        <p className="eyebrow">Texas Hold’em</p>
-        <h1 className="font-display">读懂牌局，<br /><span>算清每一注。</span></h1>
-        <p className="lobby-lede">实战中查看胜率与底池赔率，<br className="md:hidden" />牌局后复盘每一步决策。</p>
+        <h1>读懂牌局，<br /><span>算清每一注。</span></h1>
+        <p className="lobby-lede">实战中实时计算胜率与底池赔率，<br className="md:hidden" />牌局后逐手复盘决策。</p>
         <div className="lobby-actions">
           <button type="button" className="btn-gold" onClick={() => setPlayerPage('play')}>
-            入座开局 <ArrowRight size={19} />
+            入座开局 <ArrowRight size={17} />
           </button>
           <button type="button" className="lobby-friends" onClick={() => setPlayerPage('friends')}>
-            <Users size={18} /> 好友联机
+            <Users size={17} /> 好友联机
           </button>
         </div>
         <div className="lobby-links">
-          <button type="button" onClick={() => train('preflop')}><Target size={17} /> 翻前特训</button>
-          <button type="button" onClick={() => setPlayerPage('guide')}><BookOpen size={17} /> 规则打法</button>
+          <button type="button" onClick={() => train('preflop')}><Target size={15} /> 翻前特训</button>
+          <button type="button" onClick={() => setPlayerPage('guide')}><BookOpen size={15} /> 规则打法</button>
         </div>
       </section>
 

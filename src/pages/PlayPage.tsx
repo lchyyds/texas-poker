@@ -276,7 +276,6 @@ export function PlayPage() {
       <div className="page-wrap table-setup">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Single Player</p>
             <h1 className="page-title">选桌入座</h1>
           </div>
           <div className="stack-info tabular-nums">
@@ -580,10 +579,10 @@ export function PlayPage() {
                     <div
                       className={`relative px-3.5 py-1 rounded-full backdrop-blur-md flex items-center gap-2 text-xs transition ${
                         active
-                          ? 'bg-[#17130d]/95 seat-active-ring'
+                          ? 'bg-[#1a1814]/95 seat-active-ring'
                           : isWinner
-                            ? 'bg-[#10261b]/95 ring-1 ring-emerald-400'
-                            : 'bg-[#0c0d0c]/88 ring-1 ring-white/15'
+                            ? 'bg-[#13261d]/95'
+                            : 'bg-[#111110]/88'
                       } ${p.folded ? 'opacity-50' : ''}`}
                     >
                       {hand.button === seat && (
@@ -648,7 +647,7 @@ export function PlayPage() {
                   </div>
 
                   {/* 简洁铭牌 */}
-                  <div className={`table-name mt-1 ${compact9 ? 'px-1.5 min-w-[50px]' : 'px-2 min-w-[66px] sm:min-w-[92px]'} py-0.5 text-center ring-1 ring-white/15`}>
+                  <div className={`table-name mt-1 ${compact9 ? 'px-1.5 min-w-[50px]' : 'px-2 min-w-[66px] sm:min-w-[92px]'} py-0.5 text-center`}>
                     <div className={`flex items-center justify-center gap-1 ${compact9 ? 'text-[9px]' : 'text-[10px] sm:text-xs'} leading-tight`}>
                       <span className="text-stone-100 font-medium">{compact9 ? p.name[0] : p.name}</span>
                       <span className="text-[var(--gold)]/85">{pos}</span>
@@ -766,7 +765,7 @@ export function PlayPage() {
                   type="button"
                   aria-expanded={showRefFacts}
                   onClick={() => { setShowRefFacts((v) => !v); setShowWhy(false) }}
-                  className={`${showRefFacts ? 'text-white ring-1 ring-white/20' : 'text-stone-300 hover:text-white'} cursor-pointer`}
+                  className={`${showRefFacts ? 'bg-white/[0.14] text-[#f2f0e8]' : 'text-[#a8a69e] hover:text-[#f2f0e8]'} cursor-pointer`}
                 >
                   概率表
                 </button>
@@ -774,7 +773,7 @@ export function PlayPage() {
                   type="button"
                   aria-expanded={showWhy}
                   onClick={() => { setShowWhy((v) => !v); setShowRefFacts(false) }}
-                  className={`${showWhy ? 'text-white ring-1 ring-[var(--gold)]/60' : 'text-[var(--gold-bright)] hover:text-white'} cursor-pointer`}
+                  className={`${showWhy ? 'bg-white/[0.16] text-[#f2f0e8]' : 'text-[#f2f0e8]'} cursor-pointer font-medium`}
                 >
                   详情
                 </button>
@@ -816,10 +815,10 @@ export function PlayPage() {
                   type="button"
                   disabled={!legal.canFold}
                   onClick={() => act({ type: 'fold' })}
-                  className={`font-medium tracking-wider ${
+                  className={`font-medium ${
                     legal.canFold
-                      ? 'bg-[#3d1c20] hover:bg-[#4f2429] text-rose-100 ring-1 ring-rose-300/25 cursor-pointer'
-                      : 'bg-white/[0.04] text-stone-600 cursor-not-allowed'
+                      ? 'bg-[#2f1f21] hover:bg-[#3d282b] text-[#f0c4c7] cursor-pointer'
+                      : 'bg-white/[0.04] text-[#66645e] cursor-not-allowed'
                   }`}
                 >
                   弃牌 <span className="hidden sm:inline text-[10px] opacity-55">F</span>
@@ -827,7 +826,7 @@ export function PlayPage() {
                 <button
                   type="button"
                   onClick={() => act({ type: legal.canCheck ? 'check' : 'call' })}
-                  className="font-medium tracking-wider bg-[#153629] hover:bg-[#1c4636] text-emerald-50 ring-1 ring-emerald-300/25 cursor-pointer"
+                  className="font-medium bg-[#1e2d26] hover:bg-[#263a31] text-[#c7e5d5] cursor-pointer"
                 >
                   {legal.canCheck ? '过牌' : `跟注 ${legal.callAmount}`} <span className="hidden sm:inline text-[10px] opacity-55">C</span>
                 </button>
@@ -835,8 +834,8 @@ export function PlayPage() {
                   type="button"
                   disabled={!(legal.canBet || legal.canRaise)}
                   onClick={() => act({ type: legal.canBet ? 'bet' : 'raise', to: raiseVal })}
-                  className={`font-semibold tracking-wider ${
-                    legal.canBet || legal.canRaise ? 'btn-gold cursor-pointer' : 'bg-white/[0.04] text-stone-600 cursor-not-allowed'
+                  className={`font-semibold ${
+                    legal.canBet || legal.canRaise ? 'btn-gold cursor-pointer' : 'bg-white/[0.04] text-[#66645e] cursor-not-allowed'
                   }`}
                 >
                   {legal.canBet ? `下注 ${raiseVal}` : legal.canRaise ? `加注 ${raiseVal}` : '—'} <span className="hidden sm:inline text-[10px] opacity-55">R</span>
