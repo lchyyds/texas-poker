@@ -324,7 +324,7 @@ function finish(s, showdown) {
   s.result = {
     pots: results,
     wonBySeat: Object.fromEntries(s.players.map((p, i) => [p.seat, won[i]])),
-    netBySeat: Object.fromEntries(s.players.map((p, i) => [p.seat, p.stack - p.startStack])),
+    netBySeat: Object.fromEntries(s.players.map((p) => [p.seat, p.stack - p.startStack])),
     handNameBySeat: Object.fromEntries(s.players.map((p, i) => [p.seat, names[i]])),
     showdown,
   }

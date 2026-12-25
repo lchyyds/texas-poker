@@ -295,7 +295,7 @@ function buildSnapshot(r, viewerUserId) {
       revealAll: r.revealAll,
       onlineCount: new Set([...r.clients.values()].map((c) => c.user.id)).size,
     },
-    seats: r.seats.map((s, i) => s ? { ...s } : null),
+    seats: r.seats.map((s) => s ? { ...s } : null),
     hand: h ? {
       handNo: r.handNo,
       street: h.street,

@@ -22,9 +22,12 @@ import { saveHandSynced } from '../db/cloudSync'
 import { useAppStore } from '../store/useAppStore'
 import { CardView } from '../components/CardView'
 import { BetSizer } from '../components/BetSizer'
+import { tablePositions, useCompactTable } from './tablePositions'
+import './table.css'
 import { playSfx } from '../utils/audio'
 import tableFelt from '../assets/art/table-felt.jpg'
-import lobbyBg from '../assets/art/lobby-bg.jpg'
+import { ArrowRight, ChevronDown, Coins, SlidersHorizontal, Users } from 'lucide-react'
+import './rooms.css'
 import avatarChenmo from '../assets/art/avatar-chenmo.jpg'
 import avatarLinfeng from '../assets/art/avatar-linfeng.jpg'
 import avatarSuyan from '../assets/art/avatar-suyan.jpg'
@@ -57,40 +60,6 @@ const BOT_PROFILES: { name: string; style: Style; avatar?: string; monogram: str
   { name: '小满', style: 'STATION', monogram: '满', tone: 'from-teal-800 to-stone-900' },
   { name: '阿澈', style: 'NIT', monogram: '澈', tone: 'from-zinc-700 to-stone-900' },
 ]
-
-// 2/3/4/5/6/9 人桌座位坐标（百分比，0 号位固定底部）
-const SEAT_DESKTOP: Record<number, [number, number][]> = {
-  2: [[50, 86], [50, 12]],
-  3: [[50, 86], [14, 28], [86, 28]],
-  4: [[50, 86], [10, 48], [50, 12], [90, 48]],
-  5: [[50, 86], [10, 62], [22, 16], [78, 16], [90, 62]],
-  6: [[50, 86], [10, 65], [12, 26], [50, 12], [88, 26], [90, 65]],
-  9: [[50, 87], [22, 80], [8, 56], [12, 25], [34, 11], [66, 11], [88, 25], [92, 56], [78, 80]],
-}
-const SEAT_MOBILE: Record<number, [number, number][]> = {
-  2: [[50, 88], [50, 10]],
-  3: [[50, 89], [16, 24], [84, 24]],
-  4: [[50, 89], [14, 46], [50, 9], [86, 46]],
-  5: [[50, 89], [14, 65], [22, 18], [78, 18], [86, 65]],
-  6: [[50, 89], [14, 66], [15, 22], [50, 8], [85, 22], [86, 66]],
-  9: [[50, 90], [18, 76], [11, 56], [12, 32], [28, 11], [72, 11], [88, 32], [89, 56], [82, 76]],
-}
-const BET_DESKTOP: Record<number, [number, number][]> = {
-  2: [[50, 67], [50, 27]],
-  3: [[50, 67], [26, 36], [74, 36]],
-  4: [[50, 67], [22, 48], [50, 26], [78, 48]],
-  5: [[50, 67], [23, 56], [30, 28], [70, 28], [77, 56]],
-  6: [[50, 67], [23, 57], [24, 34], [50, 26], [76, 34], [77, 57]],
-  9: [[50, 69], [30, 64], [22, 52], [24, 34], [39, 25], [61, 25], [76, 34], [78, 52], [70, 64]],
-}
-const BET_MOBILE: Record<number, [number, number][]> = {
-  2: [[50, 70], [50, 24]],
-  3: [[50, 71], [30, 32], [70, 32]],
-  4: [[50, 71], [28, 46], [50, 23], [72, 46]],
-  5: [[50, 71], [32, 60], [34, 28], [66, 28], [68, 60]],
-  6: [[50, 71], [33, 62], [33, 30], [50, 22], [67, 30], [67, 62]],
-  9: [[50, 72], [30, 64], [24, 54], [25, 36], [38, 22], [62, 22], [75, 36], [76, 54], [70, 64]],
-}
 
 const STREET_CN: Record<string, string> = {
   preflop: '翻前', flop: '翻牌', turn: '转牌', river: '河牌', showdown: '摊牌',
@@ -127,17 +96,11 @@ export function PlayPage() {
   const [lastActionTag, setLastActionTag] = useState<Record<number, string>>({})
   const [showHandLog, setShowHandLog] = useState(false)
   const [showRefFacts, setShowRefFacts] = useState(false)
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640)
+  const isMobile = useCompactTable()
 
   const stacksRef = useRef<number[]>([])
   const buttonRef = useRef(0)
   const savedHandRef = useRef<number>(-1)
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 640)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
 
   const seatStyle = useCallback(
     (seat: number): Style => (seat === 0 ? 'TAG' : botStyles[seat - 1] ?? 'TAG'),
@@ -179,11 +142,13 @@ export function PlayPage() {
   const legal = useMemo(() => (hand ? legalActions(hand) : null), [hand])
   const isHeroTurn = Boolean(hand && !hand.finished && hand.toAct === 0 && legal)
 
+  const legalMinTo = legal?.minTo
+  const canActRaise = Boolean(legal?.canBet || legal?.canRaise)
   useEffect(() => {
-    if (legal && (legal.canBet || legal.canRaise)) setRaiseVal(legal.minTo)
-  }, [hand?.toAct, hand?.street, hand?.actions.length, legal?.minTo, legal?.canBet, legal?.canRaise])
+    if (canActRaise && legalMinTo !== undefined) setRaiseVal(legalMinTo)
+  }, [hand?.toAct, hand?.street, hand?.actions.length, canActRaise, legalMinTo])
 
-  // 自动保存到 IndexedDB（管理间 → 牌局库可直接检索）
+  // 自动保存到云端并缓存至 IndexedDB（管理间 → 牌局库可直接检索）
   useEffect(() => {
     if (!hand || !hand.finished || !hand.result || savedHandRef.current === handNo) return
     savedHandRef.current = handNo
@@ -306,137 +271,116 @@ export function PlayPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [started, hand, isHeroTurn, legal, raiseVal, act, startNewHand])
 
-  /* ──────────── 入座设置页（暗胡桃木背景 + 极简无框排版） ──────────── */
   if (!started || !hand) {
     return (
-      <div className="relative min-h-[calc(100dvh-3.5rem)] flex items-center justify-center overflow-hidden">
-        <img src={lobbyBg} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-30 blur-[2px] scale-105" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0b0c0b]/85 via-[#0b0c0b]/78 to-[#0b0c0b]" />
-
-        <div className="relative z-10 max-w-xl w-full mx-auto px-5 sm:px-8 py-10 space-y-8">
-          <div className="border-b hairline pb-5 flex items-end justify-between gap-3">
+      <div className="page-wrap table-setup">
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">Single Player</p>
+            <h1 className="page-title">选桌入座</h1>
+          </div>
+          <div className="stack-info tabular-nums">
             <div>
-              <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Select Your Table</p>
-              <h1 className="mt-1.5 font-display text-3xl font-normal text-[#f7f3ea]">选桌入座</h1>
+              <span>账户总筹码</span>
+              <strong>{user?.chips.toLocaleString() ?? '—'}</strong>
             </div>
-            <div className="text-right text-xs">
-              <div className="text-stone-400">当前保留桌上筹码</div>
-              <div className="text-lg font-semibold tabular-nums text-[var(--gold-bright)]">
-                {settings.soloHeroStack ?? stackBB * bb}
+            <div>
+              <span>桌上筹码</span>
+              <strong><Coins size={18} />{(settings.soloHeroStack ?? stackBB * bb).toLocaleString()}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="room-layout solo-layout">
+          <div className="room-options">
+            <h2 className="room-title"><SlidersHorizontal /> 牌桌设置</h2>
+            <fieldset>
+              <legend>牌桌人数</legend>
+              <div className="table-choices">
+                {([2, 3, 4, 5, 6, 9] as const).map((n) => (
+                  <button key={n} type="button" aria-pressed={seatsCount === n} onClick={() => setSeatsCount(n)}>
+                    {n}人
+                  </button>
+                ))}
               </div>
-              <div className="text-[10px] text-stone-500">账户总筹码 {user?.chips ?? '—'}</div>
+            </fieldset>
+            <fieldset>
+              <legend>对手强度</legend>
+              <div className="table-choices">
+                {(['easy', 'normal', 'hard'] as const).map((d) => (
+                  <button key={d} type="button" aria-pressed={difficulty === d} onClick={() => setDifficulty(d)}>
+                    {DIFFICULTY[d].name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="room-selects">
+              <label>
+                起始深度
+                <select value={stackBB} onChange={(e) => setStackBB(Number(e.target.value))}>
+                  <option value={50}>50 BB · 短码</option>
+                  <option value={100}>100 BB · 标准</option>
+                  <option value={200}>200 BB · 深码</option>
+                </select>
+                <ChevronDown size={16} />
+              </label>
+              <label>
+                盲注级别
+                <select value={bb} onChange={(e) => setBb(Number(e.target.value))}>
+                  <option value={2}>1 / 2</option>
+                  <option value={10}>5 / 10</option>
+                  <option value={20}>10 / 20</option>
+                </select>
+                <ChevronDown size={16} />
+              </label>
             </div>
           </div>
 
-          <div className="space-y-6">
-            {/* 人数与难度（简洁下划线选择，不用满屏方块） */}
-            <div className="grid grid-cols-2 gap-8">
-              <div>
-                <div className="text-[11px] tracking-[0.14em] text-stone-400 mb-2.5">牌桌人数（可选不同对手数）</div>
-                <div className="flex flex-wrap gap-3.5 text-sm">
-                  {([2, 3, 4, 5, 6, 9] as const).map((n) => (
+          <section className="room-roster">
+            <h2 className="room-title">
+              <Users /> 同桌对手 <span>{seatsCount - 1} 名</span>
+            </h2>
+            <p className="roster-note">选择每位对手的打法，模拟不同的牌桌风格。</p>
+            {BOT_PROFILES.slice(0, seatsCount - 1).map((prof, i) => (
+              <div className="opponent" key={prof.name}>
+                <div className="opponent-name">
+                  {prof.avatar ? (
+                    <img src={prof.avatar} alt="" />
+                  ) : (
+                    <span className={`bg-gradient-to-br ${prof.tone}`}>{prof.monogram}</span>
+                  )}
+                  {prof.name}
+                </div>
+                <div className="opponent-choices" role="group" aria-label={prof.name + '的打法'}>
+                  {(['TAG', 'LAG', 'STATION', 'NIT'] as const).map((st) => (
                     <button
-                      key={n}
+                      key={st}
                       type="button"
-                      onClick={() => setSeatsCount(n)}
-                      className={`pb-1.5 cursor-pointer transition border-b-2 ${
-                        seatsCount === n ? 'border-[var(--gold)] text-[#f6e3b9] font-medium' : 'border-transparent text-stone-400 hover:text-stone-100'
-                      }`}
+                      title={STYLES[st].desc}
+                      aria-pressed={botStyles[i] === st}
+                      onClick={() => setBotStyles((arr) => arr.map((x, idx) => (idx === i ? st : x)))}
                     >
-                      {n}人
+                      {STYLES[st].name}
                     </button>
                   ))}
                 </div>
               </div>
+            ))}
+          </section>
 
-              <div>
-                <div className="text-[11px] tracking-[0.14em] text-stone-400 mb-2.5">对手强度</div>
-                <div className="flex gap-4 text-sm">
-                  {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDifficulty(d)}
-                      className={`pb-1.5 cursor-pointer transition border-b-2 ${
-                        difficulty === d ? 'border-[var(--gold)] text-[#f6e3b9] font-medium' : 'border-transparent text-stone-400 hover:text-stone-100'
-                      }`}
-                    >
-                      {DIFFICULTY[d].name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* 筹码与盲注 */}
-            <div className="grid grid-cols-2 gap-8 border-t hairline pt-5">
-              <div>
-                <div className="text-[11px] tracking-[0.14em] text-stone-400 mb-2">起始深度</div>
-                <select value={stackBB} onChange={(e) => setStackBB(Number(e.target.value))} className="w-full bg-transparent border-b border-white/20 py-1.5 text-sm text-[#f4f1ea] outline-none">
-                  <option value={50} className="bg-[#141210]">50 BB（短码）</option>
-                  <option value={100} className="bg-[#141210]">100 BB（标准）</option>
-                  <option value={200} className="bg-[#141210]">200 BB（深码）</option>
-                </select>
-              </div>
-              <div>
-                <div className="text-[11px] tracking-[0.14em] text-stone-400 mb-2">盲注级别</div>
-                <select value={bb} onChange={(e) => setBb(Number(e.target.value))} className="w-full bg-transparent border-b border-white/20 py-1.5 text-sm text-[#f4f1ea] outline-none">
-                  <option value={2} className="bg-[#141210]">1 / 2</option>
-                  <option value={10} className="bg-[#141210]">5 / 10</option>
-                  <option value={20} className="bg-[#141210]">10 / 20</option>
-                </select>
-              </div>
-            </div>
-
-            {/* 同桌对手头像与风格 */}
-            <div className="border-t hairline pt-5 space-y-3">
-              <div className="text-[11px] tracking-[0.14em] text-stone-400">同桌对手（{seatsCount - 1} 名，可在管理间微调参数）</div>
-              <div className="divide-y hairline max-h-60 overflow-y-auto pr-1">
-                {Array.from({ length: seatsCount - 1 }, (_, i) => {
-                  const prof = BOT_PROFILES[i]
-                  return (
-                    <div key={i} className="py-2.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-3">
-                        {prof.avatar ? (
-                          <img src={prof.avatar} alt={prof.name} className="w-9 h-9 rounded-full object-cover ring-1 ring-white/20" />
-                        ) : (
-                          <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${prof.tone} ring-1 ring-white/20 flex items-center justify-center text-xs font-medium text-[#f5dfb0]`}>
-                            {prof.monogram}
-                          </div>
-                        )}
-                        <span className="text-sm text-stone-100">{prof.name}</span>
-                      </div>
-                      <div className="flex gap-2.5 text-xs">
-                        {(['TAG', 'LAG', 'STATION', 'NIT'] as Style[]).map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => setBotStyles((arr) => arr.map((x, idx) => (idx === i ? st : x)))}
-                            className={`cursor-pointer transition ${
-                              botStyles[i] === st ? 'text-[var(--gold-bright)] font-semibold' : 'text-stone-500 hover:text-stone-200'
-                            }`}
-                          >
-                            {STYLES[st].name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+          <div className="deal-zone">
+            <button
+              type="button"
+              onClick={() => {
+                updateSettings({ defaultSeats: seatsCount, defaultDifficulty: difficulty, defaultStackBB: stackBB, bbAmount: bb })
+                startNewHand(true)
+                window.scrollTo(0, 0)
+              }}
+              className="btn-gold room-start"
+            >
+              发牌开局 <ArrowRight size={18} />
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              updateSettings({ defaultSeats: seatsCount, defaultDifficulty: difficulty, defaultStackBB: stackBB, bbAmount: bb })
-              startNewHand(true)
-            }}
-            className="btn-gold w-full py-3.5 rounded-full text-sm font-semibold tracking-[0.14em] cursor-pointer"
-          >
-            发牌开局
-          </button>
         </div>
       </div>
     )
@@ -444,8 +388,8 @@ export function PlayPage() {
 
   /* ──────────── 实战牌桌界面 ──────────── */
   const nPl = hand.players.length
-  const coords = (isMobile ? SEAT_MOBILE[nPl] : SEAT_DESKTOP[nPl]) ?? (isMobile ? SEAT_MOBILE[6] : SEAT_DESKTOP[6])
-  const betCoords = (isMobile ? BET_MOBILE[nPl] : BET_DESKTOP[nPl]) ?? (isMobile ? BET_MOBILE[6] : BET_DESKTOP[6])
+  const { seats: coords, bets: betCoords } = tablePositions(nPl, isMobile)
+  const compact9 = nPl >= 9 && isMobile
   const pot = potTotal(hand)
   const collected = potCollected(hand)
   const heroDesc = hand.players[0].hole.length === 2 && hand.board.length >= 3 ? describeHand([...hand.players[0].hole, ...hand.board]) : null
@@ -455,13 +399,11 @@ export function PlayPage() {
     ? exactNextCardDistribution(hand.players[0].hole, hand.board)
     : null
 
-  const potPreset = (frac: number) => {
-    if (!legal) return
-    const raw = hand.currentBet + Math.round((pot + legal.toCall) * frac)
-    setRaiseVal(Math.max(legal.minTo, Math.min(legal.maxTo, raw)))
+  const openHandLog = () => {
+    setShowHandLog(true)
+    requestAnimationFrame(() => document.getElementById('hand-log')?.scrollIntoView({ block: 'nearest' }))
   }
 
-  void potPreset
   const adjustHeroStack = () => {
     const cur = hand.players[0].stack
     const raw = window.prompt(
@@ -487,24 +429,17 @@ export function PlayPage() {
   }
 
   return (
-    <div
-      className="min-h-[calc(100dvh-3.5rem)] flex flex-col justify-between px-2 sm:px-6 pt-2 pb-3"
-      style={{
-        background:
-          'radial-gradient(ellipse 70% 55% at 50% 42%, #181c18 0%, #0d0e0d 62%, #080908 100%)',
-      }}
-    >
-      <div className="max-w-5xl w-full mx-auto flex-1 flex flex-col justify-between gap-2.5 sm:gap-3">
-        {/* 顶栏信息条（无边框纯文字） */}
-        <div className="flex items-center justify-between text-xs px-1 text-stone-400">
-          <div className="flex items-center gap-3 truncate">
+    <div className="table-room table-solo">
+      <div className="table-layout max-w-[1080px] w-full mx-auto">
+        <div className="table-toolbar px-1">
+          <div className="flex items-center gap-2 sm:gap-4 truncate">
             <button type="button" onClick={() => setStarted(false)} className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer shrink-0">
               ← 换桌
             </button>
             <span className="w-px h-3 bg-white/15 shrink-0" />
-            <span className="truncate">第 {handNo} 手 · {hand.sb}/{hand.bb} · {DIFFICULTY[difficulty].name}</span>
+            <span className="truncate">第 {handNo} 手 · {hand.sb}/{hand.bb}<span className="hidden sm:inline"> · {DIFFICULTY[difficulty].name}</span></span>
           </div>
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-3 sm:gap-6 shrink-0">
             <button
               type="button"
               onClick={adjustHeroStack}
@@ -516,20 +451,25 @@ export function PlayPage() {
             <button
               type="button"
               onClick={() => updateSettings({ revealAllAtEnd: !settings.revealAllAtEnd })}
-              className={`cursor-pointer transition ${settings.revealAllAtEnd ? 'text-[var(--gold-bright)]' : 'text-stone-500'}`}
+              aria-pressed={settings.revealAllAtEnd}
+              title="结束后展示全部手牌"
+              className="cursor-pointer hover:text-white transition"
             >
-              全亮{settings.revealAllAtEnd ? '开' : '关'}
+              全亮<span className="sr-only">{settings.revealAllAtEnd ? '开' : '关'}</span>
             </button>
             <button
               type="button"
               onClick={() => updateSettings({ showAdvisor: !settings.showAdvisor })}
-              className={`cursor-pointer transition ${settings.showAdvisor ? 'text-emerald-300' : 'text-stone-500'}`}
+              aria-pressed={settings.showAdvisor}
+              title="显示胜率和决策建议"
+              className="cursor-pointer hover:text-white transition"
             >
-              辅助{settings.showAdvisor ? '开' : '关'}
+              辅助<span className="sr-only">{settings.showAdvisor ? '开' : '关'}</span>
             </button>
             <button
               type="button"
-              onClick={() => setShowHandLog((v) => !v)}
+              aria-expanded={showHandLog}
+              onClick={() => showHandLog ? setShowHandLog(false) : openHandLog()}
               className="text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer"
             >
               记录
@@ -537,8 +477,7 @@ export function PlayPage() {
           </div>
         </div>
 
-            {/* 写实绒面牌桌 */}
-        <div className={`w-full mx-auto ${isMobile ? 'poker-table-shell-mobile h-[455px]' : 'poker-table-shell h-[440px] sm:h-[465px]'}`}>
+        <div className={`table-rail ${isMobile ? 'poker-table-shell-mobile' : 'poker-table-shell'}`}>
           <div
             className="poker-table-felt overflow-visible"
             style={{ backgroundImage: `url(${tableFelt})` }}
@@ -547,32 +486,29 @@ export function PlayPage() {
             <div className={isMobile ? 'poker-table-betline-mobile' : 'poker-table-betline'} />
 
             {/* 中心底池与公共牌 */}
-            <div className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2 z-10 w-[86%] max-w-[380px]">
-              <div className="flex items-center gap-2.5">
-                <span className="text-[11px] tracking-[0.16em] text-[#e8dfca]/75">{STREET_CN[hand.street]}</span>
-                <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-black/45 backdrop-blur-sm">
-                  <span className="chip-dot" />
-                  <span className="text-xs sm:text-sm font-semibold tabular-nums text-[#f7e4bc]">{pot}</span>
-                </div>
+            <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 sm:gap-2 z-10 w-[86%] max-w-[380px]">
+              <div className="table-pot">
+                <span>{STREET_CN[hand.street]}</span>
+                <strong><span className="chip-dot" />{pot}</strong>
                 {collected > 0 && collected !== pot && (
                   <span className="hidden sm:inline text-[10px] text-[#e8dfca]/60 tabular-nums">主池 {collected}</span>
                 )}
               </div>
 
-              <div className="flex items-center justify-center gap-1 sm:gap-2 min-h-[54px] sm:min-h-[70px]">
+              <div className="flex items-center justify-center gap-1 sm:gap-2">
                 {[0, 1, 2, 3, 4].map((i) => {
                   const c = hand.board[i]
                   if (c !== undefined) {
                     return (
                       <div key={`${handNo}-b-${i}`} className="card-deal-in">
-                        <CardView card={c} size={isMobile ? 'sm' : 'md'} />
+                        <CardView card={c} size={compact9 ? 'xs' : isMobile ? 'sm' : 'md'} />
                       </div>
                     )
                   }
                   return (
                     <div
                       key={i}
-                      className={`${isMobile ? 'w-9 h-[50px]' : 'w-12 h-[66px]'} rounded-[6px] border border-[#e8c987]/18 bg-black/15`}
+                      className={`${compact9 ? 'w-7 h-10' : isMobile ? 'w-9 h-[50px]' : 'w-12 h-[66px]'} rounded-[6px] border border-[#e8c987]/25 bg-black/15`}
                     />
                   )
                 })}
@@ -598,7 +534,7 @@ export function PlayPage() {
               return (
                 <div
                   key={`bet-${seat}`}
-                  className="chip-pop absolute flex items-center gap-1 px-2 py-[2px] rounded-full bg-black/55 backdrop-blur-xs text-[10px] sm:text-[11px] font-semibold tabular-nums text-[#f7e4bc] z-15"
+                  className="chip-pop absolute flex items-center gap-1 px-1 sm:px-2 py-[2px] rounded-full bg-black/60 text-[10px] sm:text-xs font-semibold tabular-nums text-[#f7e4bc] z-15"
                   style={{ left: `${bx}%`, top: `${by}%` }}
                 >
                   <span className="chip-dot scale-90" />
@@ -627,7 +563,7 @@ export function PlayPage() {
                     style={{ left: `${x}%`, top: `${y}%` }}
                   >
                     {/* 英雄大底牌（微微扇形） */}
-                    <div className="flex items-end -space-x-2 mb-1">
+                    <div className="seat-cards flex items-end -space-x-2 mb-1">
                       {p.hole.map((c, idx) => (
                         <div key={idx} className={idx === 0 ? '-rotate-4 translate-y-0.5' : 'rotate-4 translate-y-0.5'}>
                           <CardView
@@ -661,16 +597,16 @@ export function PlayPage() {
                 )
               }
 
-              const compact9 = nPl >= 9 && isMobile
               return (
                 <div
                   key={seat}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20"
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20 ${compact9 ? 'seat-compact' : ''}`}
                   style={{ left: `${x}%`, top: `${y}%` }}
                 >
                   {/* 头像 + 旁侧暗牌 */}
-                  <div className="relative flex items-center">
+                  <div className="seat-cards relative flex items-center">
                     <div
+                      hidden={compact9 && showCards}
                       className={`relative ${compact9 ? 'w-8 h-8 text-[10px]' : 'w-11 h-11 sm:w-14 sm:h-14 text-sm'} rounded-full overflow-hidden ring-2 transition ${
                         active
                           ? 'ring-[var(--gold-bright)] seat-active-ring'
@@ -690,7 +626,7 @@ export function PlayPage() {
 
                     {/* 手牌：9人手机端更紧凑避免互相碰撞 */}
                     {(!compact9 || showCards) && (
-                      <div className={`flex ${compact9 ? '-space-x-4 -ml-2' : '-space-x-3.5 sm:-space-x-3 -ml-4 sm:-ml-2.5'} z-10`}>
+                      <div className={`flex ${compact9 ? 'gap-0.5' : '-space-x-3.5 sm:-space-x-3 -ml-4 sm:-ml-2.5'} z-10`}>
                         {p.hole.map((c, idx) => (
                           <CardView
                             key={idx}
@@ -705,27 +641,31 @@ export function PlayPage() {
                     )}
 
                     {hand.button === seat && (
-                      <span className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-gradient-to-b from-[#f5dfb0] to-[#c49948] text-[#14100a] text-[9px] font-black flex items-center justify-center shadow z-20">
+                      <span className={`absolute -top-1 ${compact9 && showCards ? '-left-3' : '-left-1'} w-4 h-4 rounded-full bg-gradient-to-b from-[#f5dfb0] to-[#c49948] text-[#14100a] text-[9px] font-black flex items-center justify-center shadow z-20`}>
                         D
                       </span>
                     )}
                   </div>
 
                   {/* 简洁铭牌 */}
-                  <div className={`mt-1 ${compact9 ? 'px-1.5 min-w-[50px]' : 'px-2 min-w-[66px] sm:min-w-[78px]'} py-0.5 rounded-full bg-[#0a0b0a]/88 backdrop-blur-sm text-center ring-1 ring-white/10`}>
-                    <div className={`flex items-center justify-center gap-0.5 ${compact9 ? 'text-[9px]' : 'text-[10px]'} leading-tight`}>
+                  <div className={`table-name mt-1 ${compact9 ? 'px-1.5 min-w-[50px]' : 'px-2 min-w-[66px] sm:min-w-[92px]'} py-0.5 text-center ring-1 ring-white/15`}>
+                    <div className={`flex items-center justify-center gap-1 ${compact9 ? 'text-[9px]' : 'text-[10px] sm:text-xs'} leading-tight`}>
                       <span className="text-stone-100 font-medium">{compact9 ? p.name[0] : p.name}</span>
                       <span className="text-[var(--gold)]/85">{pos}</span>
                     </div>
-                    <div className={`${compact9 ? 'text-[9px]' : 'text-[10px]'} font-semibold tabular-nums text-stone-300 leading-tight whitespace-nowrap`}>
+                    <div className={`${compact9 ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-semibold tabular-nums text-stone-200 leading-tight whitespace-nowrap`}>
                       {p.allIn ? '全下' : p.stack}
+                      {compact9 && hand.finished && net !== 0 && (
+                        <span className={`ml-1 ${net > 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{net > 0 ? '+' : ''}{net}</span>
+                      )}
                       {!compact9 && lastActionTag[seat] && !hand.finished && (
-                        <span className="ml-1 text-[9px] font-normal text-stone-400">· {lastActionTag[seat]}</span>
+                        <span className="ml-1 text-[9px] sm:text-[11px] font-normal text-stone-300">· {lastActionTag[seat]}</span>
                       )}
                     </div>
+                    {compact9 && pDesc && <div className="text-[9px] text-stone-200">{pDesc.name}</div>}
                   </div>
 
-                  {hand.finished && (net !== 0 || pDesc) && (
+                  {!compact9 && hand.finished && (net !== 0 || pDesc) && (
                     <div className="mt-0.5 px-2 py-[1px] rounded-full bg-black/75 text-[9px] whitespace-nowrap">
                       {pDesc && <span className="text-stone-200 mr-1">{pDesc.name}</span>}
                       {net > 0 && <span className="text-emerald-300 font-semibold">+{net}</span>}
@@ -738,11 +678,59 @@ export function PlayPage() {
           </div>
         </div>
 
-        {/* 桌面精确大数据辅助面板（来自 D1~D5 组合数学精确计算，非模拟） */}
+        {/* 行动时显示一行决策摘要，详细计算浮层展开，不挤走底部操作栏。 */}
         {settings.showAdvisor && isHeroTurn && (
-          <div className="px-2 py-2 border-y hairline text-xs space-y-1.5">
+          <div className="table-advisor">
+            {(showWhy || showRefFacts) && (
+              <div className="advisor-drawer space-y-2 text-stone-200 text-xs leading-relaxed" role="dialog" aria-label={showRefFacts ? '常用概率表' : '决策详情'}>
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b hairline">
+                  <span className="font-medium text-[var(--gold-bright)]">{showRefFacts ? '常用组合概率表' : '精确计算与建议'}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setShowWhy(false); setShowRefFacts(false) }}
+                    className="text-stone-300 hover:text-white cursor-pointer"
+                  >
+                    收起
+                  </button>
+                </div>
+
+                {showWhy && (
+                  <div className="space-y-1.5">
+                    {preData && (
+                      <div className="text-emerald-200/95">
+                        <span className="lg:hidden">排名 {preData.rank}/169（前 {preData.topPct.toFixed(0)}%）　</span>
+                        {preData.advice}（共 {preData.combos} 种花色组合；对 2 人 {(preData.vs2 * 100).toFixed(1)}%、对 5 人 {(preData.vs5 * 100).toFixed(1)}%）
+                      </div>
+                    )}
+                    {nextDist && nextDist.upgrades.length > 0 && (
+                      <div className="text-[#f5dfb0]">
+                        下一张精确改进概率（剩余 {nextDist.unseen} 张牌逐张穷举）：
+                        {nextDist.upgrades.map((u) => ` ${u.name} ${u.count}张(${u.pct.toFixed(1)}%)`).join(' · ')}
+                      </div>
+                    )}
+                    {advisor && (
+                      <div className="font-mono text-stone-300 space-y-0.5">
+                        {advisor.lines.map((line, i) => <div key={i}>{line}</div>)}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {showRefFacts && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-stone-200">
+                    {EXACT_REFERENCE_FACTS.map((f) => (
+                      <div key={f.spot} className="flex justify-between gap-2">
+                        <span className="truncate">{f.spot}</span>
+                        <span className="text-[var(--gold-bright)] font-mono shrink-0">{f.exact}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
                 <span
                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                     advisorLoading
@@ -757,75 +745,53 @@ export function PlayPage() {
                 {preData ? (
                   <span className="text-stone-100">
                     起手 <span className="text-[var(--gold-bright)] font-semibold">{preData.label}</span>
-                    <span className="text-stone-400"> · 第 {preData.rank}/169 名（前 {preData.topPct.toFixed(0)}%）· 精确胜率 {(preData.exactVs1 * 100).toFixed(1)}% · 参考：</span>
-                    <span className="text-emerald-300 font-medium">{preData.recommended}</span>
+                    <span className="hidden lg:inline text-stone-300">　排名 {preData.rank}/169（前 {preData.topPct.toFixed(0)}%）</span>
+                    <span className="text-stone-300"> · 单挑胜率 {(preData.exactVs1 * 100).toFixed(1)}%</span>
+                    <span className="block sm:inline sm:ml-4 text-emerald-300 font-medium">参考动作　{preData.recommended}</span>
                   </span>
                 ) : (
-                  <span className="text-stone-100 truncate">
+                  <span className="text-stone-100">
                     {advisorLoading ? '正在精确计算…' : advisor?.headline ?? '—'}
                     {advisor && !advisorLoading && (
-                      <span className="text-[10px] text-stone-500 ml-1.5">
-                        [{advisor.exact ? '精确数学值' : '多人近似参考'}]
+                      <span className="text-xs text-stone-400 ml-1.5">
+                        {advisor.exact ? '精确值' : '多人估算'}
                       </span>
                     )}
-                    {heroDesc && <span className="text-stone-400 ml-2">当前：{heroDesc.name}</span>}
+                    {heroDesc && <span className="hidden sm:inline text-stone-400 ml-2">当前牌型　{heroDesc.name}</span>}
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <button type="button" onClick={() => setShowRefFacts((v) => !v)} className="text-stone-400 hover:text-stone-200 cursor-pointer">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  aria-expanded={showRefFacts}
+                  onClick={() => { setShowRefFacts((v) => !v); setShowWhy(false) }}
+                  className={`${showRefFacts ? 'text-white ring-1 ring-white/20' : 'text-stone-300 hover:text-white'} cursor-pointer`}
+                >
                   概率表
                 </button>
-                <button type="button" onClick={() => setShowWhy((v) => !v)} className="text-[var(--gold-bright)] hover:underline cursor-pointer">
-                  {showWhy ? '收起数据' : '详细数据'}
+                <button
+                  type="button"
+                  aria-expanded={showWhy}
+                  onClick={() => { setShowWhy((v) => !v); setShowRefFacts(false) }}
+                  className={`${showWhy ? 'text-white ring-1 ring-[var(--gold)]/60' : 'text-[var(--gold-bright)] hover:text-white'} cursor-pointer`}
+                >
+                  详情
                 </button>
               </div>
             </div>
-
-            {showWhy && (
-              <div className="pt-2 border-t hairline space-y-1.5 text-stone-300 text-[11px] leading-relaxed">
-                {preData && (
-                  <div className="text-emerald-200/90">
-                    {preData.advice}（共 {preData.combos} 种花色组合；对 2 人 {(preData.vs2 * 100).toFixed(1)}%、对 5 人 {(preData.vs5 * 100).toFixed(1)}%）
-                  </div>
-                )}
-                {nextDist && nextDist.upgrades.length > 0 && (
-                  <div className="text-[#f5dfb0]">
-                    下一张精确改进概率（剩余 {nextDist.unseen} 张牌逐张穷举）：
-                    {nextDist.upgrades.map((u) => ` ${u.name} ${u.count}张(${u.pct.toFixed(1)}%)`).join(' · ')}
-                  </div>
-                )}
-                {advisor && (
-                  <div className="font-mono text-stone-400 space-y-0.5">
-                    {advisor.lines.map((line, i) => <div key={i}>{line}</div>)}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {showRefFacts && (
-              <div className="pt-2 border-t hairline grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px] text-stone-400">
-                {EXACT_REFERENCE_FACTS.map((f) => (
-                  <div key={f.spot} className="flex justify-between gap-2">
-                    <span className="truncate">{f.spot}</span>
-                    <span className="text-[var(--gold-bright)] font-mono shrink-0">{f.exact}</span>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
-        {/* 底部操作条（浮层质感，简洁有力） */}
-        <div className="pt-1">
+        <div className="table-controls">
           {hand.finished ? (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
-              <span className="text-xs text-stone-500">已存入管理间牌局库 · 按 Space 快捷下一手</span>
-              <div className="flex gap-3 w-full sm:w-auto">
-                <button type="button" onClick={() => setShowHandLog(true)} className="flex-1 sm:flex-none px-5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-sm text-stone-200 cursor-pointer">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 py-2">
+              <span className="text-sm text-stone-300">本手结束<span className="hidden sm:inline"> · 按空格键开始下一手</span></span>
+              <div className="table-actions flex gap-3 w-full sm:w-auto">
+                <button type="button" onClick={openHandLog} className="flex-1 sm:flex-none px-5 bg-white/[0.08] hover:bg-white/[0.14] text-sm text-stone-200 cursor-pointer">
                   看对手理由
                 </button>
-                <button type="button" onClick={() => startNewHand(false)} className="btn-gold flex-1 sm:flex-none px-8 py-2.5 rounded-full font-semibold text-sm tracking-wider cursor-pointer">
+                <button type="button" onClick={() => startNewHand(false)} className="btn-gold flex-1 sm:flex-none px-8 font-semibold text-sm tracking-wider cursor-pointer">
                   下一手
                 </button>
               </div>
@@ -845,12 +811,12 @@ export function PlayPage() {
                 />
               )}
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="table-actions grid grid-cols-3 gap-2.5">
                 <button
                   type="button"
                   disabled={!legal.canFold}
                   onClick={() => act({ type: 'fold' })}
-                  className={`py-3 rounded-full text-sm font-medium tracking-wider transition ${
+                  className={`font-medium tracking-wider ${
                     legal.canFold
                       ? 'bg-[#3d1c20] hover:bg-[#4f2429] text-rose-100 ring-1 ring-rose-300/25 cursor-pointer'
                       : 'bg-white/[0.04] text-stone-600 cursor-not-allowed'
@@ -861,7 +827,7 @@ export function PlayPage() {
                 <button
                   type="button"
                   onClick={() => act({ type: legal.canCheck ? 'check' : 'call' })}
-                  className="py-3 rounded-full text-sm font-medium tracking-wider bg-[#153629] hover:bg-[#1c4636] text-emerald-50 ring-1 ring-emerald-300/25 transition cursor-pointer"
+                  className="font-medium tracking-wider bg-[#153629] hover:bg-[#1c4636] text-emerald-50 ring-1 ring-emerald-300/25 cursor-pointer"
                 >
                   {legal.canCheck ? '过牌' : `跟注 ${legal.callAmount}`} <span className="hidden sm:inline text-[10px] opacity-55">C</span>
                 </button>
@@ -869,7 +835,7 @@ export function PlayPage() {
                   type="button"
                   disabled={!(legal.canBet || legal.canRaise)}
                   onClick={() => act({ type: legal.canBet ? 'bet' : 'raise', to: raiseVal })}
-                  className={`py-3 rounded-full text-sm font-semibold tracking-wider transition ${
+                  className={`font-semibold tracking-wider ${
                     legal.canBet || legal.canRaise ? 'btn-gold cursor-pointer' : 'bg-white/[0.04] text-stone-600 cursor-not-allowed'
                   }`}
                 >
@@ -878,7 +844,7 @@ export function PlayPage() {
               </div>
             </div>
           ) : (
-            <div className="py-2.5 text-center text-xs text-stone-400 tracking-wider">
+            <div className="py-3.5 text-center text-sm text-stone-300 tracking-wider" role="status">
               等待 {hand.players[hand.toAct]?.name ?? '对手'} 行动…
             </div>
           )}
@@ -886,7 +852,7 @@ export function PlayPage() {
 
         {/* 本手动作与理由展开区 */}
         {showHandLog && (
-          <div className="pt-3 border-t hairline text-xs space-y-1.5 max-h-56 overflow-y-auto">
+          <div id="hand-log" className="mt-3 pt-3 border-t hairline text-xs space-y-1.5 max-h-56 overflow-y-auto">
             <div className="flex items-center justify-between pb-1">
               <span className="text-stone-300 font-medium">
                 本手记录（{hand.players[0].hole.map(cardLabel).join(' ')} · {classLabel(classIndexOf(hand.players[0].hole[0], hand.players[0].hole[1]))}）

@@ -1,0 +1,310 @@
+/* 牌桌只跟随视口变化，等待发牌、轮到自己及结算时都保持原位。 */
+.table-room {
+  --usable-height: calc(100dvh - var(--header-height, 72px) - var(--sat) - var(--sab));
+  --table-height: clamp(404px, var(--usable-height) - 244px, 530px);
+  --table-gap: 12px;
+  padding-inline: max(24px, var(--sal)) max(24px, var(--sar));
+  padding-bottom: max(16px, var(--sab));
+}
+
+.table-solo {
+  min-height: calc(var(--usable-height) + var(--sab));
+  background: radial-gradient(ellipse 72% 60% at center 35%, #142f27, transparent 94%);
+}
+
+.table-friends {
+  --table-height: clamp(404px, var(--usable-height) - 218px - var(--bottom-nav-height, 0px), 510px);
+}
+
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 54px;
+  gap: 8px;
+  font-size: 13px;
+  color: #bfc5c1;
+}
+
+.table-toolbar button {
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.table-toolbar button[aria-pressed] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-toolbar button[aria-pressed]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #787e7b;
+}
+
+.table-toolbar button[aria-pressed="true"]::before {
+  background: #7edbb0;
+}
+
+.table-room .table-rail {
+  height: var(--table-height);
+  background: linear-gradient(178deg, #493b2d, #211c18 46%, #191612);
+  box-shadow:
+    inset 0 1px 2px #f4dcac66,
+    inset 0 -5px 9px #0009,
+    0 0 0 1px #b692635e,
+    0 14px 36px -10px #000b;
+}
+
+.table-rail .poker-table-felt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 46%, #00383069, #03272285 64%, #00180e90);
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px #efcf8466, inset 0 5px 20px #04130c99;
+}
+
+.table-rail .poker-table-betline,
+.table-rail .poker-table-betline-mobile {
+  border-color: #ecd69547;
+}
+
+.table-pot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 3px 13px;
+  background: #061a15ce;
+  border: 1px solid #efd19738;
+  border-radius: 24px;
+  font-size: 13px;
+  color: #e0e9df;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-pot strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  color: #ffe0a5;
+}
+
+.table-rail .table-name {
+  background: #081713ee;
+  border-radius: 10px;
+  color: #f9f6ef;
+  white-space: nowrap;
+}
+
+/* 九人桌竖屏摊牌时用手牌代替头像，留出完整的公共牌宽度。 */
+.seat-compact .playing-card-face {
+  width: 23px;
+  height: 31px;
+  padding: 2px;
+}
+
+.seat-compact .table-name {
+  margin-top: 2px;
+  padding-inline: 4px;
+}
+
+.seat-compact .table-name > div {
+  line-height: 11px;
+}
+
+.table-advisor {
+  position: relative;
+  padding: 6px 12px;
+  border: 1px solid #abcfb724;
+  border-radius: 12px;
+  margin-top: var(--table-gap);
+  background: #10231dba;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.table-advisor button {
+  min-height: 36px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: background-color .16s, color .16s;
+}
+
+.table-advisor button:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.advisor-drawer {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline: 0;
+  z-index: 35;
+  max-height: min(52dvh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(9, 20, 17, 0.97);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(217, 184, 119, 0.28);
+  box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.table-controls {
+  margin-top: var(--table-gap);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-actions button {
+  border-radius: 12px;
+  min-height: 46px;
+  font-size: 15px;
+  transition: transform .14s, filter .14s, background-color .14s;
+}
+
+.table-actions button:enabled:active {
+  transform: scale(0.97);
+}
+
+.bet-sizer {
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 860px) {
+  .table-solo .bet-sizer {
+    grid-template-columns: 1.45fr 1fr;
+    gap: 20px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 859px) {
+  .table-solo {
+    --table-height: clamp(404px, var(--usable-height) - 296px, 510px);
+  }
+}
+
+@media (max-width: 639px) {
+  .table-room {
+    --usable-height: calc(100dvh - var(--header-height, 58px) - var(--sat) - var(--sab));
+    --table-gap: 8px;
+    --table-height: clamp(304px, var(--usable-height) - 322px, 500px);
+    padding-inline: max(10px, var(--sal)) max(10px, var(--sar));
+    padding-bottom: max(14px, var(--sab));
+  }
+
+  .table-friends {
+    --table-height: clamp(296px, var(--usable-height) - 240px - var(--bottom-nav-height, 66px), 490px);
+    padding-bottom: 12px;
+  }
+
+  .table-toolbar {
+    min-height: 42px;
+    font-size: 12px;
+    gap: 0 6px;
+  }
+
+  .table-toolbar button {
+    min-height: 38px;
+  }
+
+  .table-toolbar button[aria-pressed] {
+    gap: 4px;
+  }
+
+  .table-pot {
+    gap: 6px;
+    padding: 2px 9px;
+    font-size: 11px;
+  }
+
+  .table-pot strong {
+    font-size: 13px;
+  }
+
+  .table-rail .table-name {
+    border-radius: 8px;
+  }
+
+  .table-advisor {
+    font-size: 12px;
+    line-height: 16px;
+    padding: 6px 10px;
+  }
+
+  .table-advisor button {
+    min-height: 38px;
+    padding-inline: 8px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .table-actions button {
+    font-size: 15px;
+    min-height: 48px;
+    letter-spacing: normal;
+  }
+
+  .bet-sizer {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 700px) {
+  .table-room {
+    padding-bottom: max(10px, var(--sab));
+  }
+
+  .table-solo {
+    --table-height: clamp(276px, var(--usable-height) - 278px, 356px);
+  }
+
+  .bet-presets {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .bet-preset-btn {
+    height: 38px;
+  }
+
+  .bet-preset-btn span:first-child {
+    font-size: 11px;
+  }
+
+  .bet-sizer {
+    gap: 6px;
+  }
+
+  .table-actions button {
+    min-height: 44px;
+  }
+
+  .table-rail .seat-cards {
+    zoom: .86;
+  }
+
+  .table-rail .table-pot + div {
+    zoom: .9;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 615px) {
+  .app-shell.no-dock:has(.table-solo) { --header-height: 46px; }
+  .table-solo {
+    --table-gap: 5px;
+    --table-height: clamp(270px, var(--usable-height) - 238px, 326px);
+  }
+  .table-solo .table-toolbar { min-height: 36px; }
+  .table-solo .table-advisor { padding-block: 4px; }
+  .table-solo .seat-cards { zoom: .76; }
+  .table-solo .table-pot + div { zoom: .82; }
+}

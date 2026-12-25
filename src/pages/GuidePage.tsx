@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CardView } from '../components/CardView'
 import { cardsFromStr } from '../engine/cards'
 import { EXACT_REFERENCE_FACTS, HAND_RANK_PROBS } from '../data/exactStats'
+import './study.css'
 
 const HAND_RANKS = [
   { name: '皇家同花顺', en: 'Royal Flush', cards: 'As Ks Qs Js Ts', desc: '同一花色的 A-K-Q-J-10，德州扑克绝对最大牌型。' },
@@ -64,66 +65,77 @@ const POS_EXPLAIN = [
   { pos: 'BB', cn: '大盲位', desc: '强制投 1 BB，已有底池投入，面对小额加注可适度防守。' },
 ]
 
+const GUIDE_TABS = [
+  { id: 'ranks', label: '牌型大小' },
+  { id: 'rules', label: '基础规则' },
+  { id: 'strategy', label: '推荐打法' },
+  { id: 'stats', label: '常用概率' },
+] as const
+
 export function GuidePage() {
-  const [tab, setTab] = useState<'ranks' | 'rules' | 'strategy' | 'stats'>('ranks')
+  const [tab, setTab] = useState<(typeof GUIDE_TABS)[number]['id']>('ranks')
 
   return (
-    <div className="max-w-5xl mx-auto px-5 sm:px-8 pt-6 sm:pt-10 pb-14 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b hairline pb-4">
+    <div className="page-wrap">
+      <div className="page-heading">
         <div>
-          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Rules & Playbook</p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">规则与推荐打法</h1>
+          <p className="eyebrow">Rules &amp; Playbook</p>
+          <h1 className="page-title">规则与打法</h1>
         </div>
-        <div className="flex flex-wrap gap-5 text-sm">
-          {[
-            { id: 'ranks' as const, label: '牌型大小' },
-            { id: 'rules' as const, label: '规则与位置' },
-            { id: 'strategy' as const, label: '推荐打法' },
-            { id: 'stats' as const, label: '精确概率表' },
-          ].map((t) => (
+        <div className="study-tabs" role="group" aria-label="指南分类">
+          {GUIDE_TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`relative pb-1.5 cursor-pointer transition ${
-                tab === t.id ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
-              }`}
+              aria-pressed={tab === t.id}
             >
               {t.label}
-              {tab === t.id && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
             </button>
           ))}
         </div>
       </div>
 
       {tab === 'ranks' && (
-        <div className="space-y-2 divide-y hairline border-b hairline">
-          {HAND_RANKS.map((h, i) => (
-            <div key={h.name} className="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-start gap-4 max-w-md">
-                <span className="font-mono text-xs text-[var(--gold)] pt-1 w-6 shrink-0">{i + 1}.</span>
-                <div>
-                  <div className="flex items-baseline gap-2.5 flex-wrap">
-                    <span className="text-lg font-medium text-[#f7f3ea]">{h.name}</span>
-                    <span className="text-xs text-stone-500">{h.en}</span>
-                    <span className="text-xs text-emerald-300/85 tabular-nums">精确概率 {HAND_RANK_PROBS[i]}</span>
+        <section aria-label="牌型从强到弱排列">
+          <div className="hidden lg:grid grid-cols-[12rem_13rem_1fr_7rem] gap-8 pb-3 text-xs tracking-wide text-[var(--muted)]" aria-hidden="true">
+            <span>牌型（由强到弱）</span>
+            <span>五张牌示例</span>
+            <span>判断方法</span>
+            <span className="text-right">成牌概率</span>
+          </div>
+          <ol className="divide-y divide-[var(--line)] border-b border-[var(--line)] lg:border-t">
+            {HAND_RANKS.map((h, i) => (
+              <li
+                key={h.name}
+                className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_5.5rem] lg:grid-cols-[12rem_13rem_1fr_7rem] items-center gap-x-3 gap-y-3 sm:gap-x-5 lg:gap-x-8 py-5 lg:py-4 max-lg:first:pt-0"
+              >
+                <div className="flex items-center gap-3">
+                  <span aria-hidden="true" className="font-display text-lg text-[var(--gold)] tabular-nums w-6 shrink-0">{String(i + 1).padStart(2, '0')}</span>
+                  <div>
+                    <h2 className="text-base font-medium text-[#f7f3ea]">{h.name}</h2>
+                    <p lang="en" className="text-xs text-[var(--muted)]">{h.en}</p>
                   </div>
-                  <p className="mt-1 text-xs text-stone-400 leading-relaxed">{h.desc}</p>
                 </div>
-              </div>
-              <div className="flex gap-1.5 pl-10 md:pl-0">
-                {cardsFromStr(h.cards).map((c) => <CardView key={c} card={c} size="sm" />)}
-              </div>
-            </div>
-          ))}
-        </div>
+                <div className="flex gap-1.5 col-span-2 sm:col-span-1 sm:row-span-2 lg:row-span-1">
+                  {cardsFromStr(h.cards).map((c) => <CardView key={c} card={c} size="sm" />)}
+                </div>
+                <p className="col-span-2 sm:col-span-1 sm:col-start-1 lg:col-start-auto sm:pl-9 lg:pl-0 text-[13px] sm:text-sm text-stone-300 leading-relaxed">{h.desc}</p>
+                <div className="col-start-2 row-start-1 sm:col-start-3 sm:row-[1/3] lg:col-start-4 lg:row-[1/2] text-right">
+                  <span className="block lg:sr-only text-xs text-[var(--muted)]">成牌概率</span>
+                  <span className="text-sm font-medium text-[var(--gold-bright)] tabular-nums">{HAND_RANK_PROBS[i]}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
 
       {tab === 'rules' && (
         <div className="space-y-10">
           <div className="space-y-4">
             <h2 className="text-base font-medium text-stone-100">一局德州扑克的四个阶段</h2>
-            <div className="divide-y hairline border-y hairline text-sm">
+            <div className="divide-y divide-[var(--line)] border-y border-[var(--line)] text-sm">
               {[
                 { stage: '1. 翻前（Preflop）', text: '小盲、大盲先下盲注；每人发 2 张暗牌（底牌）。从大盲左手边（枪口位）开始第一轮下注。' },
                 { stage: '2. 翻牌（Flop）', text: '桌上发出 3 张公共牌，所有人可结合自己的 2 张底牌形成牌力。从庄位左手边存活玩家开始下注。' },
@@ -132,7 +144,7 @@ export function GuidePage() {
               ].map((s) => (
                 <div key={s.stage} className="py-4 flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-8">
                   <span className="text-[var(--gold-bright)] font-medium w-44 shrink-0">{s.stage}</span>
-                  <span className="text-stone-300 text-xs sm:text-sm leading-relaxed">{s.text}</span>
+                  <span className="text-stone-300 leading-relaxed">{s.text}</span>
                 </div>
               ))}
             </div>
@@ -140,7 +152,7 @@ export function GuidePage() {
 
           <div className="space-y-4">
             <h2 className="text-base font-medium text-stone-100">五个基本动作与边池</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 text-xs sm:text-sm text-stone-300 leading-relaxed">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 text-sm text-stone-300 leading-relaxed">
               <div><span className="text-stone-100 font-medium">弃牌（Fold）：</span>放弃本手牌，损失已投入的筹码。</div>
               <div><span className="text-stone-100 font-medium">过牌（Check）：</span>当前没人下注时，不加钱继续看下一张牌。</div>
               <div><span className="text-stone-100 font-medium">跟注（Call）：</span>补齐与当前最大下注相同的筹码。</div>
@@ -151,9 +163,9 @@ export function GuidePage() {
 
           <div className="space-y-4">
             <h2 className="text-base font-medium text-stone-100">6 人桌位置示意图</h2>
-            <div className="relative h-56 max-w-md mx-auto rounded-full bg-gradient-to-b from-[#173f30] to-[#0f2920] ring-2 ring-[#2f2318] shadow-inner">
+            <div className="relative h-56 max-w-md mx-auto rounded-full bg-linear-to-b from-[#173f30] to-[#0f2920] ring-1 ring-[var(--gold)]/50 shadow-inner">
               {[
-                { pos: 'BTN', cn: '庄·最佳', x: 50, y: 84, tone: 'bg-amber-400 text-[#14100a]' },
+                { pos: 'BTN', cn: '庄·最佳', x: 50, y: 84, tone: 'bg-[var(--gold)] text-[#14100a]' },
                 { pos: 'SB', cn: '小盲', x: 14, y: 66, tone: 'bg-black/70 text-stone-200' },
                 { pos: 'BB', cn: '大盲', x: 14, y: 30, tone: 'bg-black/70 text-stone-200' },
                 { pos: 'UTG', cn: '枪口·最紧', x: 50, y: 15, tone: 'bg-rose-950/90 text-rose-200' },
@@ -166,14 +178,14 @@ export function GuidePage() {
                   style={{ left: `${s.x}%`, top: `${s.y}%` }}
                 >
                   <div className="text-xs font-semibold leading-none">{s.pos}</div>
-                  <div className="text-[9px] opacity-80 mt-0.5 whitespace-nowrap">{s.cn}</div>
+                  <div className="text-[11px] opacity-90 mt-0.5 whitespace-nowrap">{s.cn}</div>
                 </div>
               ))}
-              <div className="absolute inset-0 flex items-center justify-center text-[11px] text-[#e8dfca]/55 tracking-widest pointer-events-none">
+              <div className="absolute inset-0 flex items-center justify-center text-xs text-[#e8dfca]/80 tracking-widest pointer-events-none">
                 顺时针轮转 →
               </div>
             </div>
-            <div className="divide-y hairline border-y hairline text-xs sm:text-sm">
+            <div className="divide-y divide-[var(--line)] border-y border-[var(--line)] text-sm">
               {POS_EXPLAIN.map((p) => (
                 <div key={p.pos} className="py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6">
                   <span className="w-28 shrink-0 font-medium text-[var(--gold-bright)]">{p.pos} · {p.cn}</span>
@@ -186,22 +198,22 @@ export function GuidePage() {
       )}
 
       {tab === 'strategy' && (
-        <div className="divide-y hairline border-b hairline">
+        <div className="divide-y divide-[var(--line)] border-b border-[var(--line)]">
           {STRATEGY_TIPS.map((tip) => (
-            <div key={tip.title} className="py-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div key={tip.title} className="py-6 first:pt-0 flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div className="space-y-2 max-w-xl">
-                <h3 className="text-base sm:text-lg font-medium text-[#f7f3ea]">{tip.title}</h3>
-                <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">{tip.body}</p>
+                <h2 className="text-base sm:text-lg font-medium text-[#f7f3ea]">{tip.title}</h2>
+                <p className="text-sm text-stone-300 leading-relaxed">{tip.body}</p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <div className="flex flex-col items-center gap-1">
-                  <span className="text-[10px] text-stone-500">手牌</span>
-                  <div className="flex gap-1">{cardsFromStr(tip.cards).map((c) => <CardView key={c} card={c} size="xs" />)}</div>
+                  <span className="text-xs text-[var(--muted)]">手牌</span>
+                  <div className="flex gap-1">{cardsFromStr(tip.cards).map((c) => <CardView key={c} card={c} size="sm" />)}</div>
                 </div>
-                <span className="text-stone-600 text-xs mt-4">+</span>
+                <span className="text-[var(--gold)] text-sm mt-4">+</span>
                 <div className="flex flex-col items-center gap-1">
-                  <span className="text-[10px] text-stone-500">翻牌示例</span>
-                  <div className="flex gap-1">{cardsFromStr(tip.board).map((c) => <CardView key={c} card={c} size="xs" />)}</div>
+                  <span className="text-xs text-[var(--muted)]">翻牌示例</span>
+                  <div className="flex gap-1">{cardsFromStr(tip.board).map((c) => <CardView key={c} card={c} size="sm" />)}</div>
                 </div>
               </div>
             </div>
@@ -211,17 +223,15 @@ export function GuidePage() {
 
       {tab === 'stats' && (
         <div className="space-y-4">
-          <p className="text-xs text-stone-400">
-            以下概率全部由德州扑克组合数学公式精确计算得出（非随机模拟），是打牌决策的客观大数据基准：
+          <p className="text-sm text-[var(--muted)]">
+            以下概率由组合数学公式计算得出，按牌局场景列出。
           </p>
-          <div className="divide-y hairline border-y hairline text-xs sm:text-sm">
+          <div className="divide-y divide-[var(--line)] border-y border-[var(--line)] text-sm">
             {EXACT_REFERENCE_FACTS.map((f) => (
-              <div key={f.spot} className="py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div key={f.spot} className="py-4 grid grid-cols-[1fr_auto] md:grid-cols-[1fr_16rem_5rem] items-center gap-x-4 gap-y-1">
                 <span className="text-stone-200">{f.spot}</span>
-                <div className="flex items-center gap-5">
-                  <span className="font-mono text-[11px] text-stone-500">{f.formula}</span>
-                  <span className="text-[var(--gold-bright)] font-semibold tabular-nums w-16 text-right">{f.exact}</span>
-                </div>
+                <span className="font-mono text-xs text-[var(--muted)] col-start-1 md:col-start-2">{f.formula}</span>
+                <span className="text-[var(--gold-bright)] font-semibold tabular-nums col-start-2 row-[1/3] md:col-start-3 md:row-[1/2] text-right">{f.exact}</span>
               </div>
             ))}
           </div>

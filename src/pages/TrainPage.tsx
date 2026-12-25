@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Calculator, Layers, Lightbulb, Swords, Trophy, Spade, type LucideIcon } from 'lucide-react'
+import './study.css'
 import { CardView } from '../components/CardView'
 import { RangeMatrix } from '../components/RangeMatrix'
 import { cardLabel, classIndexOf, classLabel, newDeck, shuffle, type Card } from '../engine/cards'
@@ -209,12 +211,12 @@ function genThreeBetQ(): Question {
   }
 }
 
-const DRILL_META: { id: DrillType; title: string; desc: string }[] = [
-  { id: 'preflop', title: '翻前起手牌（开池）', desc: '前面全部弃牌时，对照 6 人桌 100bb 开池表判对错，解析附 13×13 范围矩阵。' },
-  { id: 'threebet', title: '面对加注（3bet / 防守）', desc: '前位开池后你在后位，决定弃牌 / 跟注 / 3bet 再加注，覆盖实战最容易亏钱的节点。' },
-  { id: 'odds', title: '底池赔率计算', desc: '给出底池与下注额，心算跟注盈亏平衡所需胜率，训练实战数学直觉。' },
-  { id: 'outs', title: 'Outs 计数', desc: '给出手牌、对手明牌和公共牌，数出反超牌张数，系统精确穷举列出每一张。' },
-  { id: 'rank', title: '牌型比大小', desc: '快速判断 7 选 5 最佳组合胜负与平局，热身巩固基础。' },
+const DRILL_META: { id: DrillType; title: string; desc: string; icon: LucideIcon }[] = [
+  { id: 'preflop', title: '翻前开池', desc: '根据位置和起手牌决定是否加注，再对照六人桌开池范围。', icon: Spade },
+  { id: 'threebet', title: '面对加注', desc: '对手率先加注后，在弃牌、跟注和再加注（3-bet）之间做选择。', icon: Swords },
+  { id: 'odds', title: '底池赔率', desc: '根据底池和下注额，算出跟注需要的最低胜率。', icon: Calculator },
+  { id: 'outs', title: '补牌计数 · Outs', desc: '判断下一张牌有哪些可能帮你反超，逐张核对答案。', icon: Layers },
+  { id: 'rank', title: '牌型比大小', desc: '从七张牌中找出最强的五张，判断谁赢或平分底池。', icon: Trophy },
 ]
 
 function makeQuestion(drill: DrillType): Question {
@@ -242,9 +244,13 @@ export function TrainPage() {
   const [sessionRight, setSessionRight] = useState(0)
   const [sessionTotal, setSessionTotal] = useState(0)
   const [wrongs, setWrongs] = useState<WrongItemRow[]>([])
-  const [showWrongs, setShowWrongs] = useState(false)
+  const showWrongs = trainSub === 'wrongs'
   const [showDrawCheat, setShowDrawCheat] = useState(false)
-  const startRef = useRef(Date.now())
+  const startRef = useRef(0)
+  const drillHintsRef = useRef(drillHints)
+  useEffect(() => {
+    drillHintsRef.current = drillHints
+  }, [drillHints])
 
   const loadWrongs = useCallback(async () => {
     const list = await db.wrongs.orderBy('ts').reverse().limit(100).toArray()
@@ -256,7 +262,7 @@ export function TrainPage() {
   }, [loadWrongs, trainSub])
 
   useEffect(() => {
-    if (trainSub === 'menu') {
+    if (trainSub === 'menu' || trainSub === 'wrongs') {
       setQ(null)
       setFeedback(null)
       return
@@ -267,7 +273,7 @@ export function TrainPage() {
     setQ(makeQuestion(trainSub))
     setInputVal('')
     setFeedback(null)
-    setShowHint(drillHints)
+    setShowHint(drillHintsRef.current)
     startRef.current = Date.now()
   }, [trainSub])
 
@@ -331,7 +337,7 @@ export function TrainPage() {
   }
 
   const next = () => {
-    if (trainSub === 'menu') return
+    if (trainSub === 'menu' || trainSub === 'wrongs') return
     setQ(makeQuestion(trainSub))
     setInputVal('')
     setFeedback(null)
@@ -339,43 +345,39 @@ export function TrainPage() {
     startRef.current = Date.now()
   }
 
-  if (trainSub === 'menu') {
+  if (trainSub === 'menu' || showWrongs) {
     return (
-      <div className="max-w-4xl mx-auto px-5 sm:px-8 pt-8 sm:pt-12 pb-12 space-y-10">
-        <div className="flex items-end justify-between gap-4 border-b hairline pb-5">
+      <div className="page-wrap">
+        <div className="page-heading">
           <div>
-            <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Skill Drills</p>
-            <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">专项特训</h1>
-            <p className="mt-1.5 text-xs text-stone-400">判题全部来自精确数据库与数学公式，错题自动收入错题本。</p>
+            <p className="eyebrow">Skill Drills</p>
+            <h1 className="page-title">专项特训</h1>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowWrongs((v) => !v)}
-            className="text-xs text-[var(--gold-bright)] hover:underline cursor-pointer shrink-0 pb-1"
-          >
-            错题本（{wrongs.length}）
-          </button>
+          <div className="study-tabs" role="group" aria-label="训练内容">
+            <button type="button" aria-pressed={!showWrongs} onClick={() => setTrainSub('menu')}>训练项目</button>
+            <button type="button" aria-pressed={showWrongs} onClick={() => setTrainSub('wrongs')}>错题本 · {wrongs.length}</button>
+          </div>
         </div>
 
-        <div className="divide-y hairline border-b hairline">
-          {DRILL_META.map((d, i) => (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => setTrainSub(d.id)}
-              className="w-full py-5 flex items-center justify-between gap-6 text-left hover:bg-white/[0.025] px-2 -mx-2 rounded-lg transition cursor-pointer group"
-            >
-              <div className="flex items-baseline gap-5 min-w-0">
-                <span className="text-xs font-mono text-[var(--gold)]/75 shrink-0">0{i + 1}</span>
-                <div className="min-w-0">
-                  <div className="text-lg font-medium text-[#f5f1e8] group-hover:text-[var(--gold-bright)] transition">{d.title}</div>
-                  <p className="mt-1 text-xs text-stone-400 leading-relaxed">{d.desc}</p>
-                </div>
-              </div>
-              <span className="text-stone-500 group-hover:text-[var(--gold-bright)] group-hover:translate-x-1 transition shrink-0">→</span>
-            </button>
-          ))}
-        </div>
+        {!showWrongs && (
+          <div className="drill-list">
+            {DRILL_META.map(({ id, title, desc, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTrainSub(id)}
+                className="drill-row group"
+              >
+                <span className="drill-icon"><Icon size={21} strokeWidth={1.65} /></span>
+                <span>
+                  <span className="text-base sm:text-lg font-medium group-hover:text-[var(--gold-bright)]">{title}</span>
+                  <span className="block mt-1 text-[13px] sm:text-sm text-[var(--muted)] leading-relaxed">{desc}</span>
+                </span>
+                <ArrowRight size={19} className="text-[var(--muted)] group-hover:text-[var(--gold-bright)] group-hover:translate-x-1 transition" />
+              </button>
+            ))}
+          </div>
+        )}
 
         {showWrongs && (
           <div className="space-y-3 pt-2">
@@ -392,11 +394,11 @@ export function TrainPage() {
               )}
             </div>
             {wrongs.length === 0 ? (
-              <p className="text-xs text-stone-500 py-4">暂时没有错题，去刷几道吧。</p>
+              <p className="text-sm text-[var(--muted)] py-4">暂时没有错题。练习中答错的题会自动保存在这里。</p>
             ) : (
               <div className="divide-y hairline border-y hairline">
                 {wrongs.map((w) => (
-                  <div key={w.key} className="py-3 text-xs space-y-1">
+                  <div key={w.key} className="py-5 text-sm space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium text-stone-200">{w.questionText}</span>
                       <span className="text-rose-300/90 shrink-0">错 {w.missCount} 次</span>
@@ -404,7 +406,7 @@ export function TrainPage() {
                     <div className="text-stone-400">
                       你的回答：<span className="text-rose-300">{w.userAnswer}</span> · 正确：<span className="text-emerald-300">{w.rightAnswer}</span>
                     </div>
-                    <div className="text-stone-500 whitespace-pre-line">{w.explain}</div>
+                    <div className="text-[var(--muted)] whitespace-pre-line leading-relaxed">{w.explain}</div>
                   </div>
                 ))}
               </div>
@@ -418,38 +420,40 @@ export function TrainPage() {
   const acc = sessionTotal > 0 ? Math.round((sessionRight / sessionTotal) * 100) : 0
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-5 pb-10 space-y-5">
+    <div className="max-w-2xl mx-auto px-4 pt-3 sm:pt-7 pb-10 space-y-4">
       <div className="flex items-center justify-between text-xs gap-2">
         <button
           type="button"
           onClick={() => setTrainSub('menu')}
-          className="text-stone-300 hover:text-amber-200 cursor-pointer"
+          className="inline-flex gap-1.5 items-center min-h-10 text-stone-300 hover:text-[var(--gold-bright)] cursor-pointer"
         >
-          ← 返回训练列表
+          <ArrowLeft size={15} /> 训练列表
         </button>
         <div className="flex items-center gap-3 tabular-nums text-stone-400">
           <span>本组 {sessionRight}/{sessionTotal}（{acc}%）</span>
-          <span className="text-amber-300">连对 {streak}</span>
+          <span className="text-[var(--gold-bright)]">连对 {streak}</span>
         </div>
       </div>
 
       {q && (
         <div className="space-y-6 pt-2">
           <div className="border-b hairline pb-4 space-y-2">
-            <h2 className="font-display text-xl sm:text-2xl font-normal text-[#f7f3ea]">{q.title}</h2>
-            {q.subtitle && <p className="text-xs text-stone-400">{q.subtitle}</p>}
+            <p className="eyebrow">{DRILL_META.find((d) => d.id === q.drill)?.title} · 第 {sessionTotal + (feedback ? 0 : 1)} 题</p>
+            <h1 className="text-xl sm:text-2xl font-medium text-[#f7f3ea]">{q.title}</h1>
+            {q.subtitle && <p className="text-[13px] text-[var(--muted)]">{q.subtitle}</p>}
             {!feedback && (
               <div className="pt-1 flex items-center gap-3 text-xs">
-                <button type="button" onClick={() => setShowHint((v) => !v)} className="text-[var(--gold-bright)] hover:underline cursor-pointer">
-                  {showHint ? '隐藏新手提示' : '需要提示？'}
+                <button type="button" aria-expanded={showHint} onClick={() => setShowHint((v) => !v)} className="inline-flex gap-1 items-center min-h-9 text-[var(--gold-bright)] hover:underline cursor-pointer">
+                  <Lightbulb size={15} />{showHint ? '收起提示' : '查看提示'}
                 </button>
-                <button type="button" onClick={() => updateSettings({ drillHints: !drillHints })} className="text-stone-500 hover:text-stone-300 cursor-pointer">
-                  {drillHints ? '（默认开启）' : '（设为默认开启）'}
-                </button>
+                <label className="inline-flex gap-1.5 items-center min-h-9 text-[var(--muted)] cursor-pointer">
+                  <input type="checkbox" checked={drillHints} onChange={() => updateSettings({ drillHints: !drillHints })} className="accent-[var(--gold)]" />
+                  默认显示
+                </label>
               </div>
             )}
             {!feedback && showHint && (
-              <div className="text-xs text-[#e8d9b5] bg-amber-400/[0.07] border-l-2 border-[var(--gold)] px-3 py-2 leading-relaxed">
+              <div className="text-[13px] text-[#e8d9b5] bg-[var(--gold)]/[0.07] border-l-2 border-[var(--gold)] px-3 py-2 leading-relaxed">
                 {q.hint}
               </div>
             )}
@@ -495,7 +499,7 @@ export function TrainPage() {
                       key={opt.id}
                       type="button"
                       onClick={() => submit(opt.id)}
-                      className="py-3 rounded-xl bg-white/[0.08] hover:bg-amber-400 hover:text-[#101c16] text-sm font-medium transition cursor-pointer"
+                      className="py-3 px-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--gold-bright)] hover:text-[#101c16] text-sm font-medium transition cursor-pointer"
                     >
                       {opt.label}
                     </button>
@@ -507,11 +511,13 @@ export function TrainPage() {
                   className="flex gap-2"
                   onSubmit={(e) => { e.preventDefault(); submit(inputVal) }}
                 >
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 min-w-0">
                     <input
                       type="number"
                       step="any"
                       inputMode="decimal"
+                      aria-label={`输入答案，单位${q.unit}`}
+                      required
                       value={inputVal}
                       onChange={(e) => setInputVal(e.target.value)}
                       placeholder="输入数字"
@@ -522,7 +528,7 @@ export function TrainPage() {
                   </div>
                   <button
                     type="submit"
-                    className="px-6 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#101c16] font-semibold text-sm cursor-pointer"
+                    className="btn-gold px-6 font-semibold text-sm cursor-pointer"
                   >
                     提交
                   </button>
@@ -534,11 +540,11 @@ export function TrainPage() {
           {/* 判题与详细解析 */}
           {feedback && (
             <div className="space-y-4 pt-2 border-t border-white/[0.08]">
-              <div className={`text-base font-semibold ${feedback.correct ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <div role="status" className={`text-base font-semibold ${feedback.correct ? 'text-emerald-300' : 'text-rose-300'}`}>
                 {feedback.correct ? '回答正确' : `答错了（你答 ${feedback.userAnswer}，正确答案：${q.rightLabel}）`}
               </div>
 
-              <div className="space-y-1 text-xs text-stone-300 leading-relaxed">
+              <div className="space-y-1 text-sm text-stone-300 leading-relaxed">
                 {q.explain.map((line, i) => (
                   <div key={i}>{line}</div>
                 ))}
@@ -567,7 +573,7 @@ export function TrainPage() {
               <button
                 type="button"
                 onClick={next}
-                className="btn-gold w-full py-3 rounded-full font-semibold text-sm tracking-wider cursor-pointer"
+                className="btn-gold w-full py-3 font-semibold text-sm tracking-wider cursor-pointer"
               >
                 下一题
               </button>

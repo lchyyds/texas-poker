@@ -1,0 +1,200 @@
+.table-setup .page-heading { align-items: flex-end; flex-direction: row; }
+.stack-info { display: flex; gap: 28px; }
+.stack-info > div { text-align: right; }
+.stack-info > div + div { padding-left: 28px; border-left: 1px solid var(--line); }
+.stack-info span { font-size: 13px; color: var(--muted); }
+.stack-info strong { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; font-size: 22px; font-weight: 500; }
+.stack-info > div:last-child strong { color: var(--gold-bright); }
+
+.room-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.17fr);
+  gap: 28px clamp(34px, 5.5vw, 84px);
+  align-items: start;
+}
+.solo-layout { grid-template-rows: auto 1fr; }
+.solo-layout .room-roster { grid-row: span 2; }
+.room-title { font-size: 18px; font-weight: 600; display: flex; gap: 11px; align-items: center; }
+.room-title svg { color: var(--gold); width: 20px; height: 20px; }
+.room-title span { font-size: 13px; font-weight: 400; color: var(--muted); }
+.room-options { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+.room-options label, .room-options legend { font-size: 14px; color: #c3cdc8; }
+.room-options legend { margin-bottom: 10px; }
+.room-selects { display: flex; gap: 14px; }
+.room-selects label { flex: 1; position: relative; min-width: 0; }
+.room-options input, .room-options select, .room-join input {
+  padding-inline: 14px;
+  background-color: #ffffff08;
+  border-radius: 9px;
+  border: 1px solid #cadfda33;
+  height: 45px;
+  font-size: 14px;
+  color: #f1f1e9;
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  transition: border-color .2s;
+}
+.room-options select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+  padding-right: 30px;
+}
+.room-options select::picker-icon { display: none; }
+.room-options option { background: var(--surface); }
+.room-options input:hover, .room-options select:hover, .room-join input:hover { border-color: #cadfda66; }
+.room-selects svg { position: absolute; bottom: 14px; right: 12px; pointer-events: none; color: var(--muted); }
+.table-choices, .opponent-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: stretch;
+  background: #ffffff08;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 11px;
+  gap: 3px;
+}
+.table-choices button, .opponent-choices button {
+  font-size: 14px;
+  color: #acb9b4;
+  border-radius: 7px;
+  height: 38px;
+  white-space: nowrap;
+  transition: color .18s, background .18s;
+}
+.table-choices button:hover, .opponent-choices button:hover { color: white; background: #ffffff09; }
+.table-choices button[aria-pressed=true], .opponent-choices button[aria-pressed=true] {
+  background: #d9b87720;
+  box-shadow: inset 0 0 0 1px #d9b87747;
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+.room-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 600;
+  width: 100%;
+  height: 50px;
+  gap: 12px;
+  letter-spacing: .06em;
+}
+.room-roster {
+  background: linear-gradient(120deg, #162723ad, #111c1a8c);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px 26px 10px;
+}
+.roster-note { color: var(--muted); font-size: 13px; margin: 8px 0 18px; line-height: 1.75; }
+.opponent {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.opponent-name { display: flex; gap: 12px; align-items: center; font-size: 15px; flex-shrink: 0; }
+.opponent-name img, .opponent-name span {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #ffffff26;
+  display: grid;
+  place-items: center;
+}
+.opponent-choices { background: none; border: 0; padding: 0; width: min(100%, 290px); }
+.opponent-choices button { font-size: 13px; height: 34px; }
+
+.room-join, .room-join button, .room-refresh, .public-table { display: flex; align-items: center; }
+.room-join { gap: 10px; }
+.room-join input { width: 172px; margin: 0; letter-spacing: .06em; }
+.room-join button, .public-table button {
+  background: #dbb57216;
+  color: var(--gold-bright);
+  border: 1px solid #dbb57255;
+  flex-shrink: 0;
+  padding: 0 18px;
+  border-radius: 9px;
+  gap: 8px;
+  font-size: 14px;
+  height: 45px;
+}
+.room-join button:disabled { opacity: .65; }
+.room-join button:enabled:hover, .public-table button:hover { background: #dbb57229; }
+.room-refresh { color: var(--muted); font-size: 13px; gap: 7px; padding: 8px; margin: -8px; }
+.room-refresh:hover { color: var(--gold-bright); }
+.room-empty { padding: 98px 0; text-align: center; color: var(--muted); font-size: 13px; }
+.room-empty svg { margin: auto; color: var(--gold); stroke-width: 1.4; }
+.room-empty h3 { font-size: 16px; margin-block: 16px 6px; color: #e0e6e1; }
+.public-table { justify-content: space-between; gap: 14px; padding-block: 16px; border-top: 1px solid var(--line); }
+.public-table button { height: 39px; }
+
+@media (max-width: 960px) {
+  .room-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+  .room-roster { padding-inline: 16px; }
+  .opponent-name { gap: 7px; }
+  .room-selects { gap: 8px; }
+  .room-options select { padding-inline: 9px 23px; }
+  .room-selects svg { right: 6px; }
+}
+@media (max-width: 767px) {
+  .table-setup { padding-bottom: 0; }
+  .table-setup .page-heading { gap: 12px; }
+  .stack-info { gap: 12px; }
+  .stack-info > div + div { padding-left: 12px; }
+  .stack-info span { font-size: 11px; }
+  .stack-info strong { font-size: 17px; margin-top: 2px; gap: 4px; }
+  .stack-info svg { width: 14px; }
+  .room-layout { display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
+  .room-roster { background: none; border: none; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 0; }
+  .room-title { font-size: 16px; }
+  .room-title svg { width: 18px; height: 18px; }
+  .room-options { gap: 16px; }
+  .room-options legend, .room-options label { font-size: 13px; }
+  .room-options legend { margin-bottom: 7px; }
+  .room-options input, .room-options select, .room-join input { font-size: 16px; margin-top: 7px; }
+  .room-join input { width: 100%; min-width: 0; margin: 0; }
+  .room-options select { font-size: 15px; }
+  .table-choices button { height: 36px; }
+  .opponent { padding-block: 10px; }
+  .opponent-name { font-size: 14px; }
+  .opponent-name img, .opponent-name span { width: 34px; height: 34px; }
+  .opponent-choices button { height: 38px; }
+  .roster-note { margin-block: 6px 10px; }
+  .room-empty { padding: 36px 0; }
+  .deal-zone {
+    position: sticky;
+    bottom: 0;
+    padding-block: 18px max(14px, var(--sab));
+    background: linear-gradient(to top, var(--obsidian) 82%, transparent);
+    margin-top: -12px;
+    z-index: 10;
+  }
+}
+@media (max-width: 370px) {
+  .stack-info svg { display: none; }
+  .stack-info { gap: 8px; }
+  .stack-info > div + div { padding-left: 8px; }
+  .opponent-name { font-size: 13px; }
+  .opponent-choices button, .room-options select { font-size: 12px; }
+  .room-options select { padding-inline: 7px 17px; }
+  .room-selects svg { right: 4px; width: 13px; }
+}
+@media (max-width: 767px) and (max-height: 740px) {
+  .friends-lobby, .table-setup { padding-top: 18px; }
+  .friends-lobby .page-heading, .table-setup .page-heading { gap: 12px; padding-bottom: 14px; margin-bottom: 16px; }
+  .friends-lobby .page-title, .table-setup .page-title { margin-top: 4px; }
+  .friends-lobby .page-subtitle { margin-top: 4px; }
+  .room-options { gap: 12px; }
+  .solo-layout .roster-note { display: none; }
+  .solo-layout .room-title { margin-bottom: 9px; }
+  .solo-layout .room-options .room-title { display: none; }
+  .solo-layout { gap: 16px; }
+  .solo-layout .room-roster { padding-top: 13px; }
+}

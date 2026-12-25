@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import lobbyBg from '../assets/art/lobby-bg.jpg'
+import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck, UserRound } from 'lucide-react'
+import { Brand } from '../components/Brand'
+import tablePhoto from '../assets/art/spade-table.webp'
+import './login.css'
 import { api, type UserInfo } from '../api/client'
 import { useAppStore } from '../store/useAppStore'
 
@@ -88,150 +91,120 @@ export function LoginPage() {
     }
   }
 
+  const registering = mode === 'register'
+
   return (
-    <div className="relative min-h-dvh w-full flex items-center justify-center overflow-y-auto bg-[#0b0c0b]">
-      <img
-        src={lobbyBg}
-        alt=""
-        aria-hidden="true"
-        className="fixed inset-0 w-full h-full object-cover object-[70%_center] opacity-45"
-      />
-      {/* 柔和暗角增强文字对比度，尤其保护右侧“显示/隐藏”按钮可读性 */}
-      <div
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 75% 70% at 50% 48%, rgba(8,9,8,0.82) 0%, rgba(8,9,8,0.92) 70%, rgba(8,9,8,0.96) 100%)',
-        }}
-      />
-
-      <div className="relative z-10 w-full max-w-md px-6 sm:px-8 py-10 space-y-7">
-        <div className="space-y-3">
-          <div className="flex items-center gap-2.5 text-[var(--gold-bright)] text-xs tracking-[0.24em]">
-            <span className="text-base leading-none">♠</span>
-            <span>黑桃练习室</span>
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl text-[#f7f3ea] font-normal leading-tight">
-            {mode === 'login' ? '登录入座' : '快速注册'}
-          </h1>
-          <p className="text-xs text-stone-300/90 leading-relaxed max-w-[24rem]">
-            支持短号、纯数字或中文账号，无复杂密码要求。
-            <br />
-            牌局与复盘数据自动保存至云端，换设备登录即同步。
-          </p>
+    <main className="auth-page">
+      <div className="auth-scene">
+        <img className="auth-photo" src={tablePhoto} alt="" fetchPriority="high" />
+        <Brand />
+        <div className="auth-caption">
+          <p className="eyebrow">Texas Hold’em</p>
+          <p className="font-display">每一手，都有章法。</p>
         </div>
-
-        <div className="flex items-center justify-between border-b border-white/15 text-sm">
-          <div className="flex gap-6">
-            <button
-              type="button"
-              onClick={() => switchMode('login')}
-              className={`relative min-h-[44px] px-1 flex items-center cursor-pointer transition ${mode === 'login' ? 'text-[#f6e3b9] font-medium' : 'text-stone-300/80 hover:text-white'}`}
-            >
-              账号登录
-              {mode === 'login' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('register')}
-              className={`relative min-h-[44px] px-1 flex items-center cursor-pointer transition ${mode === 'register' ? 'text-[#f6e3b9] font-medium' : 'text-stone-300/80 hover:text-white'}`}
-            >
-              注册新号
-              {mode === 'register' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
-            </button>
-          </div>
-          {mode === 'register' && (
-            <button
-              type="button"
-              onClick={fillRandom}
-              className="min-h-[44px] px-2 flex items-center text-xs text-[var(--gold-bright)] hover:text-white cursor-pointer"
-            >
-              换一组默认
-            </button>
-          )}
-        </div>
-
-        <form onSubmit={submit} className="space-y-5">
-          <div className="space-y-1">
-            <label className="text-xs text-stone-300">账号</label>
-            <input
-              type="text"
-              required
-              autoComplete="username"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={username}
-              onChange={(e) => (mode === 'login' ? setLoginUser(e.target.value) : setRegUser(e.target.value))}
-              placeholder="任意短账号都可以"
-              className="w-full bg-transparent border-b border-white/30 focus:border-[var(--gold)] py-2.5 text-base sm:text-sm text-[#f7f3ea] placeholder:text-stone-400/65 outline-none transition"
-            />
-          </div>
-
-          {mode === 'register' && (
-            <div className="space-y-1">
-              <label className="text-xs text-stone-300">昵称（选填）</label>
-              <input
-                type="text"
-                maxLength={16}
-                value={regNick}
-                onChange={(e) => setRegNick(e.target.value)}
-                placeholder="留空则默认使用账号名"
-                className="w-full bg-transparent border-b border-white/30 focus:border-[var(--gold)] py-2.5 text-base sm:text-sm text-[#f7f3ea] placeholder:text-stone-400/65 outline-none transition"
-              />
-            </div>
-          )}
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs text-stone-300">密码</label>
-              <button
-                type="button"
-                onClick={() => (mode === 'login' ? setShowLoginPwd((v) => !v) : setShowRegPwd((v) => !v))}
-                className="min-h-[36px] px-2 -mr-2 flex items-center text-xs text-stone-200 hover:text-[var(--gold-bright)] cursor-pointer"
-              >
-                {showPwd ? '隐藏' : '显示'}
-              </button>
-            </div>
-            <input
-              type={showPwd ? 'text' : 'password'}
-              required
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              autoCapitalize="none"
-              autoCorrect="off"
-              value={password}
-              onChange={(e) => (mode === 'login' ? setLoginPass(e.target.value) : setRegPass(e.target.value))}
-              placeholder="任意简单密码都可以"
-              className="w-full bg-transparent border-b border-white/30 focus:border-[var(--gold)] py-2.5 text-base sm:text-sm text-[#f7f3ea] placeholder:text-stone-400/65 outline-none transition"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="flex items-center gap-2.5 min-h-[36px] text-xs text-stone-200 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="w-4 h-4 accent-[#d4b06a]"
-              />
-              <span>记住账号和密码（仅存本机浏览器）</span>
-            </label>
-            <p className="text-[11px] text-stone-400/80 pl-6">
-              提醒：勿使用邮箱或银行卡常用密码。
-            </p>
-          </div>
-
-          {error && <p className="text-xs text-rose-300">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-gold w-full h-12 rounded-full text-sm font-semibold tracking-[0.14em] cursor-pointer disabled:opacity-50"
-          >
-            {loading ? '请稍候…' : mode === 'login' ? '登 录' : '注册并进入'}
-          </button>
-        </form>
       </div>
-    </div>
+
+      <section className="auth-side" aria-labelledby="auth-title">
+        <div className="auth-content">
+          <div className="auth-heading">
+            <h1 id="auth-title" className="font-display">{registering ? '创建账号' : '欢迎回来'}</h1>
+            <p>{registering ? '账号可用中文、数字或字母，密码可自定义。' : '登录后，牌局与复盘记录将自动同步。'}</p>
+          </div>
+          <form onSubmit={submit} className="auth-form">
+            <div>
+              <div className="auth-label">
+                <label htmlFor="account">账号</label>
+                {registering && (
+                  <button type="button" className="auth-random" onClick={fillRandom}>
+                    <RefreshCw size={14} /> 换一组账号和密码
+                  </button>
+                )}
+              </div>
+              <div className="auth-input">
+                <UserRound size={19} />
+                <input
+                  id="account"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={username}
+                  onChange={(e) => (registering ? setRegUser(e.target.value) : setLoginUser(e.target.value))}
+                  placeholder="请输入账号"
+                />
+              </div>
+            </div>
+
+            {registering && (
+              <div>
+                <label className="auth-label" htmlFor="nickname">昵称 <span>（选填）</span></label>
+                <div className="auth-input">
+                  <UserRound size={19} />
+                  <input
+                    id="nickname"
+                    type="text"
+                    autoComplete="nickname"
+                    maxLength={16}
+                    value={regNick}
+                    onChange={(e) => setRegNick(e.target.value)}
+                    placeholder="留空则使用账号名"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="password" className="auth-label">密码</label>
+              <div className="auth-input">
+                <LockKeyhole size={18} />
+                <input
+                  id="password"
+                  type={showPwd ? 'text' : 'password'}
+                  required
+                  autoComplete={registering ? 'new-password' : 'current-password'}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={password}
+                  onChange={(e) => (registering ? setRegPass(e.target.value) : setLoginPass(e.target.value))}
+                  placeholder={registering ? '请设置独立密码' : '请输入密码'}
+                />
+                <button
+                  type="button"
+                  className="auth-reveal"
+                  aria-label={showPwd ? '隐藏密码' : '显示密码'}
+                  title={showPwd ? '隐藏密码' : '显示密码'}
+                  onClick={() => (registering ? setShowRegPwd((v) => !v) : setShowLoginPwd((v) => !v))}
+                >
+                  {showPwd ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
+            </div>
+
+            <label className="auth-remember">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <Check size={16} aria-hidden="true" />
+              在本机记住账号和密码
+            </label>
+            {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+            <button type="submit" disabled={loading} className="auth-submit btn-gold disabled:opacity-50">
+              {loading ? '请稍候…' : registering ? '注册并进入' : '登录入座'}
+              {!loading && <ArrowRight size={19} />}
+            </button>
+          </form>
+          <div className="auth-alternate">
+            {registering ? '已有账号？' : '还没有账号？'}
+            <button type="button" disabled={loading} onClick={() => switchMode(registering ? 'login' : 'register')}>
+              {registering ? '返回登录' : '立即注册'}
+            </button>
+          </div>
+        </div>
+        <p className="auth-note">
+          <ShieldCheck size={15} />
+          请勿使用邮箱或银行卡的常用密码
+        </p>
+      </section>
+    </main>
   )
 }

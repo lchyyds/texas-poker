@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { Plus, RotateCcw, X } from 'lucide-react'
+import './study.css'
 import { CardPicker, CardView } from '../components/CardView'
 import { RangeMatrix } from '../components/RangeMatrix'
-import { classFromLabel, classLabel, type Card } from '../engine/cards'
+import { cardLabel, classFromLabel, classLabel, type Card } from '../engine/cards'
 import { preflopClassVsClass, preflopVsRandom, type EquityResult } from '../equity/equity'
 import { calc } from '../equity/client'
 import { POS6, RFI, RFI_TEXT } from '../data/ranges'
@@ -14,32 +16,18 @@ export function ToolsPage() {
   const setToolSub = useAppStore((s) => s.setToolSub)
 
   return (
-    <div className="max-w-5xl mx-auto px-5 sm:px-8 pt-6 sm:pt-10 pb-12 space-y-7">
-      <div className="flex items-end justify-between gap-4 border-b hairline pb-4 flex-wrap">
+    <div className="page-wrap tools-page">
+      <div className="page-heading">
         <div>
-          <p className="text-[11px] tracking-[0.22em] text-[var(--gold)] uppercase">Exact Calculators</p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-normal">计算工具</h1>
+          <p className="eyebrow">Poker Tools</p>
+          <h1 className="page-title">计算工具</h1>
         </div>
-        <div className="flex gap-6 text-sm">
-          <button
-            type="button"
-            onClick={() => setToolSub('equity')}
-            className={`relative pb-1.5 cursor-pointer transition ${
-              toolSub === 'equity' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
-            }`}
-          >
-            精确胜率计算器
-            {toolSub === 'equity' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
+        <div className="study-tabs" role="group" aria-label="选择工具">
+          <button type="button" aria-pressed={toolSub === 'equity'} onClick={() => setToolSub('equity')}>
+            胜率计算器
           </button>
-          <button
-            type="button"
-            onClick={() => setToolSub('matrix')}
-            className={`relative pb-1.5 cursor-pointer transition ${
-              toolSub === 'matrix' ? 'text-[#f6e3b9] font-medium' : 'text-stone-400 hover:text-stone-100'
-            }`}
-          >
+          <button type="button" aria-pressed={toolSub === 'matrix'} onClick={() => setToolSub('matrix')}>
             起手牌强度表
-            {toolSub === 'matrix' && <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--gold)]" />}
           </button>
         </div>
       </div>
@@ -49,11 +37,52 @@ export function ToolsPage() {
   )
 }
 
+function CardSlots({ label, cards, count, active, onSelect, onRemove }: {
+  label: string
+  cards: Card[]
+  count: number
+  active: boolean
+  onSelect: () => void
+  onRemove: (card: Card) => void
+}) {
+  return (
+    <>
+      <button type="button" aria-label={`为${label}选牌`} aria-pressed={active} onClick={onSelect} />
+      <span className="text-sm shrink-0 w-12">{label}</span>
+      <div className="flex gap-1.5">
+        {Array.from({ length: count }, (_, index) => {
+          const card = cards[index]
+          return card === undefined ? (
+            <div key={index} className="equity-empty" />
+          ) : (
+            <button
+              type="button"
+              key={index}
+              onClick={() => onRemove(card)}
+              aria-label={`移除${label}的${cardLabel(card)}`}
+              className="remove-card"
+              title="移除这张牌"
+            >
+              <CardView card={card} size="sm" />
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
 function EquityCalculator() {
   const [hands, setHands] = useState<Card[][]>([[], []])
   const [board, setBoard] = useState<Card[]>([])
   const [slot, setSlot] = useState<Slot>({ kind: 'hand', index: 0 })
-  const [result, setResult] = useState<(EquityResult & { ms: number }) | null>(null)
+  const [calculation, setCalculation] = useState<{
+    result: EquityResult & { ms: number }
+    hands: Card[][]
+    board: Card[]
+  } | null>(null)
+  // 选牌发生变化时只展示与当前牌面一致的结果。
+  const result = calculation?.hands === hands && calculation.board === board ? calculation.result : null
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -98,7 +127,7 @@ function EquityCalculator() {
     setError('')
     try {
       const res = await calc.known(filled, board)
-      setResult(res)
+      setCalculation({ result: res, hands, board })
     } catch (e) {
       setError(String(e))
     } finally {
@@ -109,158 +138,125 @@ function EquityCalculator() {
   const filledHands = hands.filter((h) => h.length === 2)
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="space-y-3">
-          {/* 玩家列表 */}
-          <div className="space-y-2">
-            {hands.map((h, idx) => {
-              const active = slot.kind === 'hand' && slot.index === idx
-              const eqIdx = filledHands.indexOf(h)
-              const eq = result && eqIdx >= 0 ? result.equity[eqIdx] : null
-              const win = result && eqIdx >= 0 ? result.win[eqIdx] : null
-              const tie = result && eqIdx >= 0 ? result.tie[eqIdx] : null
-              return (
-                <div
-                  key={idx}
-                  onClick={() => setSlot({ kind: 'hand', index: idx })}
-                  className={`p-3 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition ${
-                    active
-                      ? 'bg-amber-400/12 ring-1 ring-amber-400/70'
-                      : 'bg-white/[0.04] hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-medium text-stone-300 w-12">玩家 {idx + 1}</span>
-                    <div className="flex gap-1.5">
-                      {[0, 1].map((ci) =>
-                        h[ci] !== undefined ? (
-                          <button
-                            key={ci}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setHands(hands.map((x, i) => (i === idx ? x.filter((_, k) => k !== ci) : x)))
-                            }}
-                            className="cursor-pointer"
-                            title="点击移除"
-                          >
-                            <CardView card={h[ci]} size="sm" />
-                          </button>
-                        ) : (
-                          <div key={ci} className="w-9 h-[50px] rounded-[5px] border border-dashed border-white/20" />
-                        ),
-                      )}
-                    </div>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    {eq !== null && (
-                      <>
-                        <div className="text-lg font-semibold text-amber-300">{(eq * 100).toFixed(2)}%</div>
-                        <div className="text-[10px] text-stone-400">
-                          赢 {((win ?? 0) * 100).toFixed(1)}% · 平 {((tie ?? 0) * 100).toFixed(1)}%
-                        </div>
-                      </>
-                    )}
-                    {hands.length > 2 && eq === null && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setHands(hands.filter((_, i) => i !== idx))
-                          setSlot({ kind: 'hand', index: 0 })
-                          setResult(null)
-                        }}
-                        className="text-xs text-stone-500 hover:text-rose-300 cursor-pointer"
-                      >
-                        删除
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="flex gap-2">
+    <div className="equity-layout">
+      <div className="space-y-2 sm:space-y-2.5">
+        <div className="flex items-center justify-between gap-2 mb-1 sm:mb-4">
+          <h2 className="font-medium">对局手牌</h2>
+          <div className="flex gap-4 text-[13px]">
             {hands.length < 6 && (
               <button
                 type="button"
                 onClick={() => {
                   setHands([...hands, []])
                   setSlot({ kind: 'hand', index: hands.length })
-                  setResult(null)
+                  setError('')
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-xs text-stone-300 cursor-pointer"
+                className="min-h-9 inline-flex items-center gap-1 text-[var(--gold-bright)] hover:text-white cursor-pointer"
               >
-                + 添加玩家
+                <Plus size={15} /> 添加玩家
               </button>
             )}
             <button
               type="button"
-              onClick={() => { setHands([[], []]); setBoard([]); setResult(null); setSlot({ kind: 'hand', index: 0 }) }}
-              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-xs text-stone-400 cursor-pointer"
+              onClick={() => {
+                setHands([[], []])
+                setBoard([])
+                setError('')
+                setSlot({ kind: 'hand', index: 0 })
+              }}
+              className="min-h-9 inline-flex items-center gap-1 text-[var(--muted)] hover:text-white cursor-pointer"
             >
-              清空重选
+              <RotateCcw size={14} /> 清空重选
             </button>
           </div>
-
-          {/* 公共牌 */}
-          <div
-            onClick={() => setSlot({ kind: 'board' })}
-            className={`p-3 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition ${
-              slot.kind === 'board'
-                ? 'bg-emerald-400/10 ring-1 ring-emerald-400/60'
-                : 'bg-white/[0.04]'
-            }`}
-          >
-            <span className="text-xs font-medium text-stone-300 w-12 shrink-0">公共牌</span>
-            <div className="flex gap-1.5 flex-wrap justify-end">
-              {[0, 1, 2, 3, 4].map((i) =>
-                board[i] !== undefined ? (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setBoard(board.filter((_, k) => k !== i))
-                    }}
-                    className="cursor-pointer"
-                  >
-                    <CardView card={board[i]} size="sm" />
-                  </button>
-                ) : (
-                  <div key={i} className="w-9 h-[50px] rounded-[5px] border border-dashed border-white/20" />
-                ),
+        </div>
+        {hands.map((h, idx) => {
+          const active = slot.kind === 'hand' && slot.index === idx
+          const eqIdx = filledHands.indexOf(h)
+          return (
+            <div key={idx} className={`equity-row ${active ? 'is-active' : ''}`}>
+              <CardSlots
+                label={`玩家 ${idx + 1}`}
+                cards={h}
+                count={2}
+                active={active}
+                onSelect={() => setSlot({ kind: 'hand', index: idx })}
+                onRemove={(card) => {
+                  setHands(hands.map((x, i) => i === idx ? x.filter((c) => c !== card) : x))
+                  setSlot({ kind: 'hand', index: idx })
+                  setError('')
+                }}
+              />
+              {result && eqIdx >= 0 ? (
+                <div className="ml-auto text-right tabular-nums">
+                  <div className="text-lg font-semibold text-[var(--gold-bright)]">{(result.equity[eqIdx] * 100).toFixed(2)}%</div>
+                  <div className="text-[11px] text-[var(--muted)]">
+                    赢 {(result.win[eqIdx] * 100).toFixed(1)}% · 平 {(result.tie[eqIdx] * 100).toFixed(1)}%
+                  </div>
+                </div>
+              ) : hands.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHands(hands.filter((_, i) => i !== idx))
+                    setSlot({ kind: 'hand', index: 0 })
+                    setError('')
+                  }}
+                  className="relative ml-auto p-2 text-[var(--muted)] hover:text-rose-300 cursor-pointer"
+                  aria-label={`删除玩家 ${idx + 1}`}
+                >
+                  <X size={16} />
+                </button>
               )}
             </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={run}
-            className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-[#101c16] font-semibold text-sm cursor-pointer"
-          >
-            {loading ? '后台线程计算中…' : '开始精确计算'}
-          </button>
-
-          {error && <p className="text-xs text-rose-400">{error}</p>}
-          {result && (
-            <div className="text-xs text-stone-400 bg-white/[0.03] rounded-lg px-3 py-2 space-y-0.5">
-              <div>计算方式：{result.method}</div>
-              <div>耗时：{result.ms.toFixed(0)} ms · {result.exact ? '100% 精确值' : '抽样估算'}</div>
-            </div>
-          )}
+          )
+        })}
+        <div className={`equity-row ${slot.kind === 'board' ? 'is-active' : ''}`}>
+          <CardSlots
+            label="公共牌"
+            cards={board}
+            count={5}
+            active={slot.kind === 'board'}
+            onSelect={() => setSlot({ kind: 'board' })}
+            onRemove={(card) => {
+              setBoard(board.filter((c) => c !== card))
+              setSlot({ kind: 'board' })
+              setError('')
+            }}
+          />
         </div>
+      </div>
 
-        {/* 选牌面板 */}
-        <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-2">
-          <div className="text-xs text-stone-400">
-            当前正在选择：<span className="text-amber-300 font-medium">{slot.kind === 'board' ? '公共牌（0/3/4/5 张）' : `玩家 ${slot.index + 1} 手牌`}</span>
-          </div>
-          <CardPicker used={used} onPick={pickCard} />
+      <div className="equity-pick">
+        <div className="flex items-center justify-between gap-2 min-h-7 sm:min-h-9" aria-live="polite">
+          <h2 className="font-medium">选择牌面</h2>
+          <span className="text-[13px] text-[var(--gold-bright)]">
+            {slot.kind === 'board' ? '公共牌 · 0、3、4 或 5 张' : `玩家 ${slot.index + 1} · 已选 ${hands[slot.index].length} / 2`}
+          </span>
         </div>
+        <CardPicker
+          used={used}
+          selected={new Set(slot.kind === 'board' ? board : hands[slot.index])}
+          onPick={pickCard}
+        />
+        <p className="text-[13px] text-[var(--muted)]">手牌选满后自动切换，再点一次即可移除。</p>
+      </div>
+
+      <div className="space-y-3">
+        <button
+          type="button"
+          disabled={loading}
+          onClick={run}
+          className="btn-gold w-full py-3 disabled:opacity-50 font-semibold text-sm cursor-pointer"
+        >
+          {loading ? '计算中…' : '计算胜率'}
+        </button>
+        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        {result && (
+          <div role="status" className="text-[13px] text-[var(--muted)] leading-relaxed">
+            {result.method} · {result.ms.toFixed(0)} ms · {result.exact ? '精确值' : '抽样估算'}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -276,22 +272,17 @@ function StrengthMatrix() {
     () => Array.from({ length: 169 }, (_, i) => preflopVsRandom(i, nOpp)),
     [nOpp],
   )
-  const [cmpRes, setCmpRes] = useState(() => preflopClassVsClass(0, classFromLabel('KK')))
-
-  useEffect(() => {
-    setCmpRes(preflopClassVsClass(selected, compareIdx))
-  }, [selected, compareIdx])
+  const cmpRes = useMemo(() => preflopClassVsClass(selected, compareIdx), [selected, compareIdx])
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-      <div className="lg:col-span-3 space-y-3">
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+      <div className="lg:col-span-3 space-y-4 w-full max-w-[560px] mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="text-stone-400">模式：</span>
+          <div className="matrix-modes" role="group" aria-label="胜率或位置开池范围">
             <button
               type="button"
               onClick={() => setRangePos('')}
-              className={`px-2.5 py-1 rounded cursor-pointer ${!rangePos ? 'bg-amber-400 text-[#101c16] font-semibold' : 'bg-white/[0.06] text-stone-300'}`}
+              aria-pressed={!rangePos}
             >
               胜率热力
             </button>
@@ -300,7 +291,7 @@ function StrengthMatrix() {
                 key={p}
                 type="button"
                 onClick={() => setRangePos(p)}
-                className={`px-2 py-1 rounded cursor-pointer ${rangePos === p ? 'bg-amber-400 text-[#101c16] font-semibold' : 'bg-white/[0.06] text-stone-300'}`}
+                aria-pressed={rangePos === p}
               >
                 {p}
               </button>
@@ -310,9 +301,10 @@ function StrengthMatrix() {
             <div className="flex items-center gap-1.5">
               <span className="text-stone-400">对手数</span>
               <select
+                aria-label="随机对手人数"
                 value={nOpp}
                 onChange={(e) => setNOpp(Number(e.target.value))}
-                className="px-2 py-1 rounded bg-white/[0.08] text-stone-100 outline-none"
+                className="px-2 min-h-9 rounded-lg bg-white/[0.08] text-stone-100 cursor-pointer"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                   <option key={n} value={n} className="bg-[#12201b]">{n} 个随机</option>
@@ -336,27 +328,28 @@ function StrengthMatrix() {
       </div>
 
       {/* 右侧精确查表详情（D2） */}
-      <div className="lg:col-span-2 rounded-xl bg-white/[0.04] border border-white/[0.08] p-4 space-y-4">
+      <div className="lg:col-span-2 rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6 space-y-5 w-full max-w-[560px] mx-auto">
         <div>
-          <div className="text-xs text-stone-400">选中起手牌（点击矩阵切换）</div>
+          <div className="text-xs text-stone-400">当前起手牌</div>
           <div className="mt-1 flex items-baseline gap-3">
-            <span className="text-3xl font-semibold text-amber-300">{classLabel(selected)}</span>
+            <span className="text-3xl font-semibold text-[var(--gold-bright)]">{classLabel(selected)}</span>
             <span className="text-sm text-stone-300 tabular-nums">
               对 {nOpp} 个随机对手：{(heats[selected] * 100).toFixed(2)}%
             </span>
           </div>
-          <div className="mt-1 text-[11px] text-stone-500">
+          <div className="mt-1 text-xs text-[var(--muted)]">
             {nOpp === 1 ? '来源：D3 精确值（由 D2 全量对决加权推出）' : '来源：D3 200,000 次大样本模拟'}
           </div>
         </div>
 
         <div className="pt-3 border-t border-white/[0.08] space-y-3">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-stone-300">D2 翻前精确对决查询</span>
+            <span className="text-stone-300">对手起手牌</span>
             <select
+              aria-label="对手起手牌"
               value={compareIdx}
               onChange={(e) => setCompareIdx(Number(e.target.value))}
-              className="px-2 py-1 rounded bg-white/[0.08] text-stone-100 outline-none"
+              className="px-2 min-h-9 rounded-lg bg-white/[0.08] text-stone-100 cursor-pointer"
             >
               {Array.from({ length: 169 }, (_, i) => (
                 <option key={i} value={i} className="bg-[#12201b]">{classLabel(i)}</option>
@@ -367,7 +360,7 @@ function StrengthMatrix() {
             <span className="font-semibold text-stone-100">
               {classLabel(selected)} vs {classLabel(compareIdx)}
             </span>
-            <span className="text-amber-300 font-semibold tabular-nums">
+            <span className="text-[var(--gold-bright)] font-semibold tabular-nums">
               胜率 {(cmpRes.equity * 100).toFixed(2)}%
             </span>
           </div>
@@ -380,8 +373,8 @@ function StrengthMatrix() {
             <span>平 {(cmpRes.tie * 100).toFixed(2)}%</span>
             <span>输 {(cmpRes.lose * 100).toFixed(2)}%</span>
           </div>
-          <div className="text-[11px] text-stone-500">
-            精确查表：已对全部 1,712,304 种公共牌完成归并计算
+          <div className="text-xs text-[var(--muted)]">
+            已计算全部 1,712,304 种公共牌组合。
           </div>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { pullCloudToLocal } from '../db/cloudSync'
 export type Space = 'player' | 'admin'
 export type PlayerPage = 'lobby' | 'play' | 'friends' | 'train' | 'tools' | 'guide'
 export type AdminPage = 'overview' | 'users' | 'rooms' | 'hands' | 'bots' | 'database' | 'settings'
-export type TrainSub = 'menu' | 'preflop' | 'threebet' | 'odds' | 'outs' | 'rank'
+export type TrainSub = 'menu' | 'wrongs' | 'preflop' | 'threebet' | 'odds' | 'outs' | 'rank'
 export type ToolSub = 'equity' | 'matrix'
 
 export interface Settings {
