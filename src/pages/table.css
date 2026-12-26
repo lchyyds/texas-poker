@@ -311,3 +311,37 @@
   .table-solo .seat-cards { zoom: .76; }
   .table-solo .table-pot + div { zoom: .82; }
 }
+
+.stack-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.stack-sheet {
+  width: 100%;
+  max-width: 400px;
+  padding: 22px 22px 20px;
+  border-radius: 18px;
+  background: #1a1a18;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+@media (max-width: 639px) {
+  .stack-sheet-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .stack-sheet {
+    max-width: none;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px calc(22px + var(--sab));
+  }
+}

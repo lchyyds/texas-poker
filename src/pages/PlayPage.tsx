@@ -96,9 +96,14 @@ export function PlayPage() {
   const [lastActionTag, setLastActionTag] = useState<Record<number, string>>({})
   const [showHandLog, setShowHandLog] = useState(false)
   const [showRefFacts, setShowRefFacts] = useState(false)
+  const [stackModalOpen, setStackModalOpen] = useState(false)
+  const [stackDraft, setStackDraft] = useState('')
+  const [stackNotice, setStackNotice] = useState('')
+  const [pendingHeroStack, setPendingHeroStack] = useState<number | null>(null)
   const isMobile = useCompactTable()
 
   const stacksRef = useRef<number[]>([])
+  const pendingHeroStackRef = useRef<number | null>(null)
   const buttonRef = useRef(0)
   const savedHandRef = useRef<number>(-1)
 
@@ -133,6 +138,8 @@ export function PlayPage() {
       setLastActionTag({})
       setAdvisor(null)
       setShowWhy(false)
+      pendingHeroStackRef.current = null
+      setPendingHeroStack(null)
       setStarted(true)
       playSfx('deal', sound)
     },
@@ -152,8 +159,20 @@ export function PlayPage() {
   useEffect(() => {
     if (!hand || !hand.finished || !hand.result || savedHandRef.current === handNo) return
     savedHandRef.current = handNo
-    stacksRef.current = hand.players.map((p) => p.stack)
-    updateSettings({ soloHeroStack: hand.players[0].stack })
+    const queued = pendingHeroStackRef.current
+    const nextHeroStack = queued !== null ? queued : hand.players[0].stack
+    stacksRef.current = hand.players.map((p, i) => (i === 0 ? nextHeroStack : p.stack))
+    updateSettings({ soloHeroStack: nextHeroStack })
+    if (queued !== null) {
+      pendingHeroStackRef.current = null
+      setPendingHeroStack(null)
+      setHand((prev) => {
+        if (!prev || !prev.finished) return prev
+        const copy = structuredClone(prev)
+        copy.players[0].stack = queued
+        return copy
+      })
+    }
     const heroNet = hand.result.net[0]
     playSfx(heroNet > 0 ? 'win' : 'click', sound)
     const heroCalls = hand.actions.filter((a) => a.seat === 0 && a.type === 'call' && a.toCall >= hand.bb * 4)
@@ -403,28 +422,71 @@ export function PlayPage() {
     requestAnimationFrame(() => document.getElementById('hand-log')?.scrollIntoView({ block: 'nearest' }))
   }
 
-  const adjustHeroStack = () => {
-    const cur = hand.players[0].stack
-    const raw = window.prompt(
-      `当前手头筹码：${cur}（账户总筹码：${user?.chips ?? '—'}）\n输入数字直接修改；或输入 +500 加码、-500 减码（下一手生效）：`,
-      String(cur),
-    )
-    if (raw === null) return
-    const s = raw.trim()
-    let next = cur
-    if (s.startsWith('+')) next = cur + Number(s.slice(1))
-    else if (s.startsWith('-')) next = cur - Number(s.slice(1))
-    else next = Number(s)
-    if (!Number.isFinite(next)) return
-    next = Math.max(hand.bb * 2, Math.round(next))
-    stacksRef.current[0] = next
-    updateSettings({ soloHeroStack: next })
-    setHand((prev) => {
-      if (!prev) return prev
-      const copy = structuredClone(prev)
-      if (copy.finished) copy.players[0].stack = next
-      return copy
-    })
+  const openStackModal = () => {
+    const base = pendingHeroStackRef.current ?? hand.players[0].stack
+    setStackDraft(String(base))
+    setStackNotice('')
+    setStackModalOpen(true)
+  }
+
+  const applyHeroStack = (rawTarget: number) => {
+    if (!Number.isFinite(rawTarget)) return
+    const target = Math.max(hand.bb * 2, Math.round(rawTarget))
+    const hero = hand.players[0]
+
+    // 结算状态：直接更新桌上筹码并持久化
+    if (hand.finished) {
+      pendingHeroStackRef.current = null
+      setPendingHeroStack(null)
+      stacksRef.current[0] = target
+      updateSettings({ soloHeroStack: target })
+      setHand((prev) => {
+        if (!prev) return prev
+        const copy = structuredClone(prev)
+        copy.players[0].stack = target
+        return copy
+      })
+      setStackDraft(String(target))
+      setStackNotice(`已调整为 ${target}`)
+      playSfx('chip', sound)
+      return
+    }
+
+    // 局中且仍可行动：同时平移 players[0].stack 与 startStacks[0]，即时生效且不影响本手盈亏统计
+    const canApplyNow = !hero.allIn && !hero.folded && target >= Math.max(1, hand.bb)
+    if (canApplyNow) {
+      const delta = target - hero.stack
+      pendingHeroStackRef.current = null
+      setPendingHeroStack(null)
+      stacksRef.current[0] = target
+      updateSettings({ soloHeroStack: target + hero.totalIn })
+      setHand((prev) => {
+        if (!prev || prev.finished || prev.players[0].allIn || prev.players[0].folded) return prev
+        const copy = structuredClone(prev)
+        const d = target - copy.players[0].stack
+        copy.players[0].stack = target
+        copy.startStacks[0] += d
+        return copy
+      })
+      setStackDraft(String(target))
+      setStackNotice(`已即时${delta >= 0 ? `增加 ${delta}` : `减少 ${Math.abs(delta)}`}，当前 ${target}`)
+      playSfx('chip', sound)
+      return
+    }
+
+    // 全下或已弃牌：排队至本手结算后自动生效，保证不被 hand.finished 覆盖
+    pendingHeroStackRef.current = target
+    setPendingHeroStack(target)
+    stacksRef.current[0] = target
+    updateSettings({ soloHeroStack: target })
+    setStackDraft(String(target))
+    setStackNotice(`本手结束后自动生效为 ${target}`)
+    playSfx('chip', sound)
+  }
+
+  const nudgeHeroStack = (delta: number) => {
+    const base = pendingHeroStackRef.current ?? hand.players[0].stack
+    applyHeroStack(base + delta)
   }
 
   return (
@@ -441,11 +503,11 @@ export function PlayPage() {
           <div className="flex items-center gap-3 sm:gap-6 shrink-0">
             <button
               type="button"
-              onClick={adjustHeroStack}
+              onClick={openStackModal}
               className="text-[var(--gold-bright)] hover:text-white cursor-pointer"
-              title="加减或直接修改自己下一手的筹码"
+              title="局中或局后随时增减桌上筹码"
             >
-              调码
+              调码{pendingHeroStack !== null ? '·' : ''}
             </button>
             <button
               type="button"
@@ -575,23 +637,29 @@ export function PlayPage() {
                       ))}
                     </div>
 
-                    {/* 紧凑底部铭牌 */}
-                    <div
-                      className={`relative px-3.5 py-1 rounded-full backdrop-blur-md flex items-center gap-2 text-xs transition ${
+                    {/* 紧凑底部铭牌（点击可直接调码） */}
+                    <button
+                      type="button"
+                      onClick={openStackModal}
+                      title="点击调整桌上筹码"
+                      className={`relative px-3.5 py-1 rounded-full backdrop-blur-md flex items-center gap-2 text-xs transition cursor-pointer ${
                         active
                           ? 'bg-[#1a1814]/95 seat-active-ring'
                           : isWinner
                             ? 'bg-[#13261d]/95'
-                            : 'bg-[#111110]/88'
+                            : 'bg-[#111110]/88 hover:bg-[#1e1d1a]/95'
                       } ${p.folded ? 'opacity-50' : ''}`}
                     >
                       {hand.button === seat && (
                         <span className="w-4 h-4 rounded-full bg-gradient-to-b from-[#f5dfb0] to-[#c49948] text-[#14100a] text-[10px] font-black flex items-center justify-center shadow">D</span>
                       )}
                       <span className="text-[11px] text-[var(--gold-bright)] font-medium">{pos}</span>
-                      <span className="text-stone-100 font-semibold tabular-nums">{p.allIn ? '全下' : p.stack}</span>
+                      <span className="text-stone-100 font-semibold tabular-nums">
+                        {p.allIn ? '全下' : p.stack}
+                        {pendingHeroStack !== null && <span className="ml-1 text-[10px] text-[#e3c898] font-normal">→{pendingHeroStack}</span>}
+                      </span>
                       {heroDesc && <span className="text-[10px] text-emerald-300">{heroDesc.name}</span>}
-                    </div>
+                    </button>
                   </div>
                 )
               }
@@ -876,6 +944,92 @@ export function PlayPage() {
           </div>
         )}
       </div>
+
+      {/* 局中/局后随时调码浮层 */}
+      {stackModalOpen && (
+        <div
+          className="stack-sheet-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget) setStackModalOpen(false) }}
+        >
+          <div className="stack-sheet" role="dialog" aria-modal="true" aria-label="调整桌上筹码">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-[#f2f0e8]">调整桌上筹码</h2>
+                <p className="mt-1 text-xs text-[#98968f]">
+                  {hand.finished
+                    ? '调整立即生效并同步云端'
+                    : hand.players[0].allIn || hand.players[0].folded
+                      ? '本手已全下或弃牌，修改将于结算后自动生效'
+                      : '局中即时生效，不计入本手输赢统计'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStackModalOpen(false)}
+                className="text-sm text-[#98968f] hover:text-[#f2f0e8] px-2 py-1 cursor-pointer"
+              >
+                完成
+              </button>
+            </div>
+
+            <div className="flex items-baseline justify-between mt-5 pb-4 border-b hairline tabular-nums">
+              <div>
+                <div className="text-xs text-[#98968f]">当前可用</div>
+                <div className="text-2xl font-semibold text-[#f2f0e8] mt-0.5">
+                  {pendingHeroStack !== null ? pendingHeroStack : hand.players[0].stack}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-[#98968f]">账户总筹码</div>
+                <div className="text-sm text-[#c7c5bc] mt-1">{user?.chips.toLocaleString() ?? '—'}</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-5 gap-2 mt-4">
+              {[-500, -200, 200, 500, 1000].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => nudgeHeroStack(d)}
+                  className={`h-10 rounded-[10px] text-xs font-medium tabular-nums transition active:scale-95 cursor-pointer ${
+                    d < 0
+                      ? 'bg-[#2f1f21] hover:bg-[#3d282b] text-[#f0c4c7]'
+                      : 'bg-white/[0.08] hover:bg-white/[0.14] text-[#f2f0e8]'
+                  }`}
+                >
+                  {d > 0 ? `+${d}` : d}
+                </button>
+              ))}
+            </div>
+
+            <form
+              className="flex items-center gap-2.5 mt-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                applyHeroStack(Number(stackDraft))
+              }}
+            >
+              <input
+                type="number"
+                inputMode="numeric"
+                min={hand.bb * 2}
+                value={stackDraft}
+                onChange={(e) => setStackDraft(e.target.value)}
+                aria-label="目标筹码"
+                className="flex-1 min-w-0 h-11 px-3.5 rounded-[10px] bg-white/[0.07] focus:bg-white/[0.11] text-base font-semibold tabular-nums text-[#f2f0e8] outline-none"
+                placeholder={`至少 ${hand.bb * 2}`}
+              />
+              <button type="submit" className="btn-gold h-11 px-6 text-sm font-semibold rounded-[10px] shrink-0">
+                设为此值
+              </button>
+            </form>
+
+            {stackNotice && (
+              <p className="mt-3 text-xs text-[#c6e0d1]" role="status">{stackNotice}</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
